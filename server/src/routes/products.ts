@@ -1,119 +1,98 @@
 import { Router, Request, Response } from 'express'
-import { mockProducts } from '../lib/mockData'
-import { Product } from '../types'
+import { supabase } from '../lib/supabase'
 
 const router = Router()
 
 // GET /api/products
-// Query params: category, style, fabric, color, minPrice, maxPrice, sort, page, pageSize
-router.get('/', (req: Request, res: Response) => {
-  const {
-    category,
-    style,
-    fabric,
-    color,
-    minPrice,
-    maxPrice,
-    sort = 'relevance',
-    page = '1',
-    pageSize = '20',
-    q,
-  } = req.query
+router.get('/', async (req: Request, res: Response) => {
+  try {
+    const { category, style, fabric, color, minPrice, maxPrice, sort = 'relevance', page = '1', pageSize = '20', q } = req.query
 
-  let results: Product[] = [...mockProducts]
+    let query = supabase
+      .from('products')
+      .select(`*, vendors!products_vendor_id_fkey(shop_name, logo_url)`, { count: 'exact' })
+      .eq('is_active', true)
 
-  // Text search
-  if (q && typeof q === 'string') {
-    const lower = q.toLowerCase()
-    results = results.filter(
-      (p) =>
-        p.name.toLowerCase().includes(lower) ||
-        p.style?.toLowerCase().includes(lower) ||
-        p.fabric?.toLowerCase().includes(lower) ||
-        p.vendorName.toLowerCase().includes(lower)
-    )
+    if (q && typeof q === 'string') {
+      query = query.or(`name.ilike.%${q}%,style.ilike.%${q}%,fabric.ilike.%${q}%`)
+    }
+    if (category && typeof category === 'string') {
+      query = query.eq('category', category)
+    }
+    if (style && typeof style === 'string') {
+      query = query.ilike('style', style)
+    }
+    if (fabric && typeof fabric === 'string') {
+      query = query.ilike('fabric', fabric)
+    }
+    if (minPrice) query = query.gte('price', parseInt(minPrice as string))
+    if (maxPrice) query = query.lte('price', parseInt(maxPrice as string))
+    if (color && typeof color === 'string') {
+      query = query.contains('colors', [color])
+    }
+
+    switch (sort) {
+      case 'price-asc':  query = query.order('price', { ascending: true }); break
+      case 'price-desc': query = query.order('price', { ascending: false }); break
+      case 'rating':     query = query.order('rating', { ascending: false }); break
+      case 'newest':     query = query.order('created_at', { ascending: false }); break
+      default:           query = query.order('rating', { ascending: false })
+    }
+
+    const pageNum = parseInt(page as string) || 1
+    const pageSizeNum = parseInt(pageSize as string) || 20
+    const from = (pageNum - 1) * pageSizeNum
+    query = query.range(from, from + pageSizeNum - 1)
+
+    const { data, error, count } = await query
+    if (error) throw error
+
+    res.json({ success: true, data: (data || []).map(formatProduct), total: count || 0, page: pageNum, pageSize: pageSizeNum, totalPages: Math.ceil((count || 0) / pageSizeNum) })
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message })
   }
-
-  // Category filter
-  if (category && typeof category === 'string') {
-    results = results.filter((p) => p.category === category)
-  }
-
-  // Style filter
-  if (style && typeof style === 'string') {
-    results = results.filter((p) => p.style?.toLowerCase() === style.toLowerCase())
-  }
-
-  // Fabric filter
-  if (fabric && typeof fabric === 'string') {
-    results = results.filter((p) => p.fabric?.toLowerCase() === fabric.toLowerCase())
-  }
-
-  // Color filter (simple: check if any color hex matches or is similar)
-  if (color && typeof color === 'string') {
-    results = results.filter((p) => p.colors.some((c) => c.toLowerCase().includes(color.toLowerCase())))
-  }
-
-  // Price filters
-  if (minPrice && typeof minPrice === 'string') {
-    const min = parseFloat(minPrice)
-    if (!isNaN(min)) results = results.filter((p) => p.price >= min)
-  }
-  if (maxPrice && typeof maxPrice === 'string') {
-    const max = parseFloat(maxPrice)
-    if (!isNaN(max)) results = results.filter((p) => p.price <= max)
-  }
-
-  // Sort
-  switch (sort) {
-    case 'price-asc':
-      results.sort((a, b) => a.price - b.price)
-      break
-    case 'price-desc':
-      results.sort((a, b) => b.price - a.price)
-      break
-    case 'rating':
-      results.sort((a, b) => b.rating - a.rating)
-      break
-    case 'newest':
-      results = results.filter((p) => p.tags.includes('New')).concat(results.filter((p) => !p.tags.includes('New')))
-      break
-    case 'discount':
-      results.sort((a, b) => {
-        const discA = a.originalPrice ? ((a.originalPrice - a.price) / a.originalPrice) : 0
-        const discB = b.originalPrice ? ((b.originalPrice - b.price) / b.originalPrice) : 0
-        return discB - discA
-      })
-      break
-  }
-
-  // Pagination
-  const pageNum = parseInt(page as string) || 1
-  const pageSizeNum = parseInt(pageSize as string) || 20
-  const start = (pageNum - 1) * pageSizeNum
-  const paginated = results.slice(start, start + pageSizeNum)
-
-  res.json({
-    success: true,
-    data: paginated,
-    total: results.length,
-    page: pageNum,
-    pageSize: pageSizeNum,
-    totalPages: Math.ceil(results.length / pageSizeNum),
-  })
 })
 
 // GET /api/products/:id
-router.get('/:id', (req: Request, res: Response) => {
-  const { id } = req.params
-  const product = mockProducts.find((p) => p.id === id)
+router.get('/:id', async (req: Request, res: Response) => {
+  try {
+    const { data, error } = await supabase
+      .from('products')
+      .select(`*, vendors!products_vendor_id_fkey(shop_name, logo_url)`)
+      .eq('id', req.params.id)
+      .eq('is_active', true)
+      .single()
 
-  if (!product) {
-    res.status(404).json({ success: false, message: 'Product not found' })
-    return
+    if (error || !data) {
+      res.status(404).json({ success: false, message: 'Product not found' })
+      return
+    }
+
+    res.json({ success: true, data: formatProduct(data) })
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message })
   }
-
-  res.json({ success: true, data: product })
 })
+
+function formatProduct(p: any) {
+  return {
+    id: p.id,
+    name: p.name,
+    price: p.price,
+    originalPrice: p.original_price,
+    images: p.images || [],
+    category: p.category,
+    style: p.style,
+    fabric: p.fabric,
+    colors: p.colors || [],
+    vendorId: p.vendor_id,
+    vendorName: p.vendors?.shop_name || '',
+    vendorLogo: p.vendors?.logo_url,
+    rating: parseFloat(p.rating) || 0,
+    reviewCount: p.review_count || 0,
+    deliveryDays: p.delivery_days,
+    tags: p.tags || [],
+  }
+}
 
 export default router

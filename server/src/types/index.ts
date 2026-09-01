@@ -109,3 +109,18 @@ export interface CreateBookingRequest {
   notes: string
   packageId: string
 }
+
+export interface CreateOrderRequest {
+  userId?: string
+  items: { productId: string; quantity: number }[]
+  deliveryMethod: string
+  paymentMethod: string
+  customer: {
+    fullName: string
+    phone: string
+    email: string
+    address: string
+    city: string
+    state: string
+  }
+}

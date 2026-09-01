@@ -1,91 +1,88 @@
 import { Router, Request, Response } from 'express'
-import { mockProducts, mockTailors, mockFabrics } from '../lib/mockData'
+import { supabase } from '../lib/supabase'
 
 const router = Router()
 
-// GET /api/search
-// Query params: q, date, color, type (products|tailors|fabrics|all)
-router.get('/', (req: Request, res: Response) => {
-  const { q, date, color, type = 'all' } = req.query
+// GET /api/search?q=...&type=all|products|tailors|fabrics
+router.get('/', async (req: Request, res: Response) => {
+  try {
+    const { q, color, type = 'all' } = req.query
 
-  if (!q || typeof q !== 'string' || q.trim() === '') {
-    res.status(400).json({
-      success: false,
-      message: 'Search query parameter "q" is required',
-    })
-    return
-  }
-
-  const lower = q.toLowerCase()
-
-  const results: {
-    products?: typeof mockProducts
-    tailors?: typeof mockTailors
-    fabrics?: typeof mockFabrics
-    total: number
-  } = { total: 0 }
-
-  // Search products
-  if (type === 'all' || type === 'products') {
-    let productResults = mockProducts.filter(
-      (p) =>
-        p.name.toLowerCase().includes(lower) ||
-        p.style?.toLowerCase().includes(lower) ||
-        p.fabric?.toLowerCase().includes(lower) ||
-        p.category.toLowerCase().includes(lower) ||
-        p.vendorName.toLowerCase().includes(lower)
-    )
-
-    // Color filter for products
-    if (color && typeof color === 'string') {
-      productResults = productResults.filter((p) =>
-        p.colors.some((c) => c.toLowerCase().includes(color.toLowerCase()))
-      )
+    if (!q || typeof q !== 'string' || q.trim() === '') {
+      res.status(400).json({ success: false, message: 'Search query parameter "q" is required' })
+      return
     }
 
-    results.products = productResults
-    results.total += productResults.length
-  }
+    const results: Record<string, any[]> = {}
+    let total = 0
 
-  // Search tailors
-  if (type === 'all' || type === 'tailors') {
-    const tailorResults = mockTailors.filter(
-      (t) =>
-        t.name.toLowerCase().includes(lower) ||
-        t.location.toLowerCase().includes(lower) ||
-        t.specialties.some((s) => s.toLowerCase().includes(lower)) ||
-        t.bio.toLowerCase().includes(lower)
-    )
-    results.tailors = tailorResults
-    results.total += tailorResults.length
-  }
+    if (type === 'all' || type === 'products') {
+      let query = supabase
+        .from('products')
+        .select(`*, vendors!products_vendor_id_fkey(shop_name, logo_url)`)
+        .eq('is_active', true)
+        .or(`name.ilike.%${q}%,style.ilike.%${q}%,fabric.ilike.%${q}%`)
+        .limit(20)
 
-  // Search fabrics
-  if (type === 'all' || type === 'fabrics') {
-    const fabricResults = mockFabrics.filter(
-      (f) =>
-        f.name.toLowerCase().includes(lower) ||
-        f.material.toLowerCase().includes(lower) ||
-        f.vendorName.toLowerCase().includes(lower)
-    )
-    results.fabrics = fabricResults
-    results.total += fabricResults.length
-  }
+      if (color && typeof color === 'string') {
+        query = query.contains('colors', [color])
+      }
 
-  // Include search metadata
-  const searchMeta = {
-    query: q,
-    date: date || null,
-    color: color || null,
-    type,
-    timestamp: new Date().toISOString(),
-  }
+      const { data } = await query
+      results.products = (data || []).map((p: any) => ({
+        id: p.id, name: p.name, price: p.price, originalPrice: p.original_price,
+        images: p.images || [], category: p.category, style: p.style, fabric: p.fabric,
+        colors: p.colors || [], vendorId: p.vendor_id, vendorName: p.vendors?.shop_name || '',
+        vendorLogo: p.vendors?.logo_url, rating: parseFloat(p.rating) || 0,
+        reviewCount: p.review_count || 0, deliveryDays: p.delivery_days, tags: p.tags || [],
+      }))
+      total += results.products.length
+    }
 
-  res.json({
-    success: true,
-    data: results,
-    meta: searchMeta,
-  })
+    if (type === 'all' || type === 'tailors') {
+      const { data } = await supabase
+        .from('vendors')
+        .select(`*, packages(*)`)
+        .eq('is_active', true)
+        .or(`shop_name.ilike.%${q}%,description.ilike.%${q}%,location.ilike.%${q}%`)
+        .limit(20)
+
+      results.tailors = (data || [])
+        .filter((v: any) => v.packages && v.packages.length > 0)
+        .map((v: any) => ({
+          id: v.id, name: v.shop_name, location: v.location, bio: v.description || '',
+          specialties: v.specialties || [], portfolioImages: v.portfolio_images || [],
+          logoUrl: v.logo_url, rating: parseFloat(v.rating) || 0, reviewCount: v.review_count || 0,
+          ordersCompleted: v.orders_completed || 0, responseTime: v.response_time,
+          deliveryDays: v.delivery_days_range, languages: v.languages || ['English'],
+          memberSince: v.member_since || '', verified: v.verified, featured: v.featured,
+          priceFrom: v.price_from || 0,
+          packages: (v.packages || []).map((p: any) => ({ id: p.id, name: p.name, price: p.price, deliveryDays: p.delivery_days, features: p.features || [] })),
+        }))
+      total += results.tailors.length
+    }
+
+    if (type === 'all' || type === 'fabrics') {
+      const { data } = await supabase
+        .from('fabrics')
+        .select(`*, vendors!fabrics_vendor_id_fkey(shop_name)`)
+        .eq('is_active', true)
+        .or(`name.ilike.%${q}%,material.ilike.%${q}%`)
+        .limit(20)
+
+      results.fabrics = (data || []).map((f: any) => ({
+        id: f.id, name: f.name, material: f.material, pricePerYard: f.price_per_yard,
+        vendorId: f.vendor_id, vendorName: f.vendors?.shop_name || '',
+        colors: f.colors || [], images: f.images || [], gender: f.gender,
+        occasions: f.occasions || [], inStock: f.in_stock, tags: f.tags || [], featured: f.featured,
+      }))
+      total += results.fabrics.length
+    }
+
+    res.json({ success: true, data: { ...results, total }, meta: { query: q, color: color || null, type, timestamp: new Date().toISOString() } })
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message })
+  }
 })
 
 export default router

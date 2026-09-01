@@ -1,108 +1,106 @@
 import { Router, Request, Response } from 'express'
-import { mockTailors } from '../lib/mockData'
-import { Tailor } from '../types'
+import { supabase } from '../lib/supabase'
 
 const router = Router()
 
 // GET /api/tailors
-// Query params: specialty, location, minRating, sort, featured, page, pageSize
-router.get('/', (req: Request, res: Response) => {
-  const {
-    specialty,
-    location,
-    minRating,
-    sort = 'rating',
-    featured,
-    page = '1',
-    pageSize = '20',
-    q,
-  } = req.query
+router.get('/', async (req: Request, res: Response) => {
+  try {
+    const { specialty, location, minRating, sort = 'rating', featured, page = '1', pageSize = '20', q } = req.query
 
-  let results: Tailor[] = [...mockTailors]
+    let query = supabase
+      .from('vendors')
+      .select(`*, packages(*)`, { count: 'exact' })
+      .eq('is_active', true)
+      .not('packages', 'is', null)
 
-  // Text search
-  if (q && typeof q === 'string') {
-    const lower = q.toLowerCase()
-    results = results.filter(
-      (t) =>
-        t.name.toLowerCase().includes(lower) ||
-        t.location.toLowerCase().includes(lower) ||
-        t.specialties.some((s) => s.toLowerCase().includes(lower)) ||
-        t.bio.toLowerCase().includes(lower)
-    )
+    if (q && typeof q === 'string') {
+      query = query.or(`shop_name.ilike.%${q}%,description.ilike.%${q}%,location.ilike.%${q}%`)
+    }
+    if (location && typeof location === 'string') {
+      query = query.ilike('location', `%${location}%`)
+    }
+    if (minRating && typeof minRating === 'string') {
+      query = query.gte('rating', parseFloat(minRating))
+    }
+    if (featured === 'true') {
+      query = query.eq('featured', true)
+    }
+    if (specialty && typeof specialty === 'string') {
+      query = query.contains('specialties', [specialty])
+    }
+
+    switch (sort) {
+      case 'price-asc':  query = query.order('price_from', { ascending: true }); break
+      case 'price-desc': query = query.order('price_from', { ascending: false }); break
+      case 'orders':     query = query.order('orders_completed', { ascending: false }); break
+      case 'newest':     query = query.order('created_at', { ascending: false }); break
+      default:           query = query.order('rating', { ascending: false })
+    }
+
+    const pageNum = parseInt(page as string) || 1
+    const pageSizeNum = parseInt(pageSize as string) || 20
+    const from = (pageNum - 1) * pageSizeNum
+    query = query.range(from, from + pageSizeNum - 1)
+
+    const { data, error, count } = await query
+    if (error) throw error
+
+    const formatted = (data || []).filter((v: any) => v.packages && v.packages.length > 0).map(formatTailor)
+    res.json({ success: true, data: formatted, total: count || formatted.length, page: pageNum, pageSize: pageSizeNum, totalPages: Math.ceil((count || formatted.length) / pageSizeNum) })
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message })
   }
-
-  // Specialty filter
-  if (specialty && typeof specialty === 'string') {
-    const lower = specialty.toLowerCase()
-    results = results.filter((t) =>
-      t.specialties.some((s) => s.toLowerCase().includes(lower))
-    )
-  }
-
-  // Location filter
-  if (location && typeof location === 'string') {
-    const lower = location.toLowerCase()
-    results = results.filter((t) => t.location.toLowerCase().includes(lower))
-  }
-
-  // Min rating filter
-  if (minRating && typeof minRating === 'string') {
-    const min = parseFloat(minRating)
-    if (!isNaN(min)) results = results.filter((t) => t.rating >= min)
-  }
-
-  // Featured filter
-  if (featured === 'true') {
-    results = results.filter((t) => t.featured === true)
-  }
-
-  // Sort
-  switch (sort) {
-    case 'rating':
-      results.sort((a, b) => b.rating - a.rating)
-      break
-    case 'price-asc':
-      results.sort((a, b) => a.priceFrom - b.priceFrom)
-      break
-    case 'price-desc':
-      results.sort((a, b) => b.priceFrom - a.priceFrom)
-      break
-    case 'orders':
-      results.sort((a, b) => b.ordersCompleted - a.ordersCompleted)
-      break
-    case 'newest':
-      results.sort((a, b) => parseInt(b.memberSince) - parseInt(a.memberSince))
-      break
-  }
-
-  // Pagination
-  const pageNum = parseInt(page as string) || 1
-  const pageSizeNum = parseInt(pageSize as string) || 20
-  const start = (pageNum - 1) * pageSizeNum
-  const paginated = results.slice(start, start + pageSizeNum)
-
-  res.json({
-    success: true,
-    data: paginated,
-    total: results.length,
-    page: pageNum,
-    pageSize: pageSizeNum,
-    totalPages: Math.ceil(results.length / pageSizeNum),
-  })
 })
 
 // GET /api/tailors/:id
-router.get('/:id', (req: Request, res: Response) => {
-  const { id } = req.params
-  const tailor = mockTailors.find((t) => t.id === id)
+router.get('/:id', async (req: Request, res: Response) => {
+  try {
+    const { data, error } = await supabase
+      .from('vendors')
+      .select(`*, packages(*)`)
+      .eq('id', req.params.id)
+      .eq('is_active', true)
+      .single()
 
-  if (!tailor) {
-    res.status(404).json({ success: false, message: 'Tailor not found' })
-    return
+    if (error || !data) {
+      res.status(404).json({ success: false, message: 'Tailor not found' })
+      return
+    }
+
+    res.json({ success: true, data: formatTailor(data) })
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message })
   }
-
-  res.json({ success: true, data: tailor })
 })
+
+function formatTailor(v: any) {
+  return {
+    id: v.id,
+    name: v.shop_name,
+    location: v.location,
+    bio: v.description || '',
+    specialties: v.specialties || [],
+    portfolioImages: v.portfolio_images || [],
+    logoUrl: v.logo_url,
+    rating: parseFloat(v.rating) || 0,
+    reviewCount: v.review_count || 0,
+    ordersCompleted: v.orders_completed || 0,
+    responseTime: v.response_time,
+    deliveryDays: v.delivery_days_range,
+    languages: v.languages || ['English'],
+    memberSince: v.member_since || '',
+    verified: v.verified,
+    featured: v.featured,
+    priceFrom: v.price_from || 0,
+    packages: (v.packages || []).map((p: any) => ({
+      id: p.id,
+      name: p.name,
+      price: p.price,
+      deliveryDays: p.delivery_days,
+      features: p.features || [],
+    })),
+  }
+}
 
 export default router
