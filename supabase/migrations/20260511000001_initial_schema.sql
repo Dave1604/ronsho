@@ -1,0 +1,377 @@
+-- =============================================================
+-- Ronsho Nigerian Fashion Marketplace — Initial Schema
+-- =============================================================
+
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- ENUMS
+CREATE TYPE product_category AS ENUM ('men', 'women', 'kids', 'couple', 'corporate', 'discounted', 'new');
+CREATE TYPE product_tag AS ENUM ('New', 'Sale', 'Top Rated', 'Featured');
+CREATE TYPE booking_status AS ENUM ('pending', 'confirmed', 'in_progress', 'completed', 'cancelled');
+CREATE TYPE package_name AS ENUM ('Basic', 'Premium', 'Luxury');
+CREATE TYPE gender_type AS ENUM ('men', 'women', 'unisex');
+CREATE TYPE user_role AS ENUM ('buyer', 'tailor', 'admin');
+
+-- PROFILES
+CREATE TABLE profiles (
+  id UUID REFERENCES auth.users(id) ON DELETE CASCADE PRIMARY KEY,
+  email TEXT UNIQUE NOT NULL,
+  full_name TEXT,
+  phone TEXT,
+  avatar_url TEXT,
+  role user_role DEFAULT 'buyer',
+  location TEXT,
+  bio TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- VENDORS
+CREATE TABLE vendors (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
+  shop_name TEXT NOT NULL,
+  slug TEXT UNIQUE NOT NULL,
+  description TEXT,
+  logo_url TEXT,
+  banner_url TEXT,
+  specialties TEXT[] DEFAULT '{}',
+  languages TEXT[] DEFAULT '{"English"}',
+  location TEXT NOT NULL,
+  city TEXT,
+  state TEXT,
+  verified BOOLEAN DEFAULT FALSE,
+  featured BOOLEAN DEFAULT FALSE,
+  rating NUMERIC(3,2) DEFAULT 0.0,
+  review_count INTEGER DEFAULT 0,
+  orders_completed INTEGER DEFAULT 0,
+  response_time TEXT DEFAULT '< 24 hours',
+  delivery_days_range TEXT DEFAULT '7-14 days',
+  member_since TEXT,
+  price_from INTEGER,
+  portfolio_images TEXT[] DEFAULT '{}',
+  social_instagram TEXT,
+  social_twitter TEXT,
+  is_active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- PACKAGES
+CREATE TABLE packages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  vendor_id UUID REFERENCES vendors(id) ON DELETE CASCADE NOT NULL,
+  name package_name NOT NULL,
+  price INTEGER NOT NULL,
+  delivery_days INTEGER NOT NULL,
+  features TEXT[] DEFAULT '{}',
+  is_active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- PRODUCTS
+CREATE TABLE products (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  vendor_id UUID REFERENCES vendors(id) ON DELETE SET NULL,
+  name TEXT NOT NULL,
+  description TEXT,
+  price INTEGER NOT NULL,
+  original_price INTEGER,
+  images TEXT[] DEFAULT '{}',
+  category product_category NOT NULL,
+  style TEXT,
+  fabric TEXT,
+  colors TEXT[] DEFAULT '{}',
+  tags product_tag[] DEFAULT '{}',
+  rating NUMERIC(3,2) DEFAULT 0.0,
+  review_count INTEGER DEFAULT 0,
+  delivery_days TEXT DEFAULT '7-10 days',
+  stock_quantity INTEGER DEFAULT 0,
+  is_active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- FABRICS
+CREATE TABLE fabrics (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  vendor_id UUID REFERENCES vendors(id) ON DELETE SET NULL,
+  name TEXT NOT NULL,
+  description TEXT,
+  material TEXT NOT NULL,
+  price_per_yard INTEGER NOT NULL,
+  colors TEXT[] DEFAULT '{}',
+  images TEXT[] DEFAULT '{}',
+  gender gender_type DEFAULT 'unisex',
+  occasions TEXT[] DEFAULT '{}',
+  in_stock BOOLEAN DEFAULT TRUE,
+  stock_yards NUMERIC(10,2) DEFAULT 0,
+  tags TEXT[] DEFAULT '{}',
+  featured BOOLEAN DEFAULT FALSE,
+  is_active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- REVIEWS
+CREATE TABLE reviews (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  reviewer_id UUID REFERENCES profiles(id) ON DELETE SET NULL,
+  vendor_id UUID REFERENCES vendors(id) ON DELETE CASCADE,
+  product_id UUID REFERENCES products(id) ON DELETE CASCADE,
+  booking_id UUID,
+  rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+  comment TEXT,
+  images TEXT[] DEFAULT '{}',
+  helpful_count INTEGER DEFAULT 0,
+  is_verified_purchase BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  CONSTRAINT review_target_check CHECK (vendor_id IS NOT NULL OR product_id IS NOT NULL)
+);
+
+-- BOOKINGS
+CREATE TABLE bookings (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES profiles(id) ON DELETE SET NULL,
+  vendor_id UUID REFERENCES vendors(id) ON DELETE SET NULL,
+  package_id UUID REFERENCES packages(id) ON DELETE SET NULL,
+  style TEXT NOT NULL,
+  fabric_preference TEXT,
+  delivery_date DATE NOT NULL,
+  notes TEXT,
+  status booking_status DEFAULT 'pending',
+  total_amount INTEGER NOT NULL,
+  payment_status TEXT DEFAULT 'unpaid',
+  payment_reference TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE reviews
+  ADD CONSTRAINT fk_reviews_booking
+  FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE SET NULL;
+
+-- CART
+CREATE TABLE cart_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
+  product_id UUID REFERENCES products(id) ON DELETE CASCADE,
+  quantity INTEGER DEFAULT 1 CHECK (quantity > 0),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(user_id, product_id)
+);
+
+-- WISHLIST
+CREATE TABLE wishlist_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
+  product_id UUID REFERENCES products(id) ON DELETE CASCADE,
+  fabric_id UUID REFERENCES fabrics(id) ON DELETE CASCADE,
+  vendor_id UUID REFERENCES vendors(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  CONSTRAINT wishlist_item_target_check CHECK (
+    product_id IS NOT NULL OR fabric_id IS NOT NULL OR vendor_id IS NOT NULL
+  )
+);
+
+-- CONVERSATIONS
+CREATE TABLE conversations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  buyer_id UUID REFERENCES profiles(id) ON DELETE SET NULL,
+  vendor_id UUID REFERENCES vendors(id) ON DELETE SET NULL,
+  booking_id UUID REFERENCES bookings(id) ON DELETE SET NULL,
+  last_message_at TIMESTAMPTZ DEFAULT NOW(),
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- MESSAGES
+CREATE TABLE messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  conversation_id UUID REFERENCES conversations(id) ON DELETE CASCADE,
+  sender_id UUID REFERENCES profiles(id) ON DELETE SET NULL,
+  content TEXT NOT NULL,
+  attachments TEXT[] DEFAULT '{}',
+  read_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- NOTIFICATIONS
+CREATE TABLE notifications (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT,
+  data JSONB DEFAULT '{}',
+  read_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- INDEXES
+CREATE INDEX idx_products_category ON products(category);
+CREATE INDEX idx_products_vendor ON products(vendor_id);
+CREATE INDEX idx_products_price ON products(price);
+CREATE INDEX idx_products_rating ON products(rating DESC);
+CREATE INDEX idx_vendors_location ON vendors(location);
+CREATE INDEX idx_vendors_rating ON vendors(rating DESC);
+CREATE INDEX idx_fabrics_material ON fabrics(material);
+CREATE INDEX idx_fabrics_vendor ON fabrics(vendor_id);
+CREATE INDEX idx_bookings_user ON bookings(user_id);
+CREATE INDEX idx_bookings_vendor ON bookings(vendor_id);
+CREATE INDEX idx_bookings_status ON bookings(status);
+CREATE INDEX idx_reviews_vendor ON reviews(vendor_id);
+CREATE INDEX idx_reviews_product ON reviews(product_id);
+CREATE INDEX idx_messages_conversation ON messages(conversation_id);
+CREATE INDEX idx_notifications_user ON notifications(user_id, read_at);
+
+CREATE INDEX idx_products_fts ON products USING GIN(
+  to_tsvector('english', name || ' ' || COALESCE(style, '') || ' ' || COALESCE(fabric, ''))
+);
+CREATE INDEX idx_vendors_fts ON vendors USING GIN(
+  to_tsvector('english', shop_name || ' ' || COALESCE(description, '') || ' ' || location)
+);
+
+-- TRIGGERS: updated_at
+CREATE OR REPLACE FUNCTION update_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_profiles_updated_at BEFORE UPDATE ON profiles FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+CREATE TRIGGER trg_vendors_updated_at BEFORE UPDATE ON vendors FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+CREATE TRIGGER trg_products_updated_at BEFORE UPDATE ON products FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+CREATE TRIGGER trg_fabrics_updated_at BEFORE UPDATE ON fabrics FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+CREATE TRIGGER trg_bookings_updated_at BEFORE UPDATE ON bookings FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+-- TRIGGER: auto-create profile on signup
+CREATE OR REPLACE FUNCTION handle_new_user()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO profiles (id, email, full_name, avatar_url)
+  VALUES (
+    NEW.id,
+    NEW.email,
+    NEW.raw_user_meta_data->>'full_name',
+    NEW.raw_user_meta_data->>'avatar_url'
+  );
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION handle_new_user();
+
+-- TRIGGER: update vendor rating on review
+CREATE OR REPLACE FUNCTION update_vendor_rating()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.vendor_id IS NOT NULL THEN
+    UPDATE vendors
+    SET
+      rating = (SELECT ROUND(AVG(rating)::NUMERIC, 2) FROM reviews WHERE vendor_id = NEW.vendor_id),
+      review_count = (SELECT COUNT(*) FROM reviews WHERE vendor_id = NEW.vendor_id)
+    WHERE id = NEW.vendor_id;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_update_vendor_rating
+  AFTER INSERT OR UPDATE ON reviews
+  FOR EACH ROW EXECUTE FUNCTION update_vendor_rating();
+
+-- ROW LEVEL SECURITY
+ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE vendors ENABLE ROW LEVEL SECURITY;
+ALTER TABLE packages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE products ENABLE ROW LEVEL SECURITY;
+ALTER TABLE fabrics ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reviews ENABLE ROW LEVEL SECURITY;
+ALTER TABLE bookings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cart_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE wishlist_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE conversations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
+
+-- profiles
+CREATE POLICY "profiles_select_all" ON profiles FOR SELECT USING (true);
+CREATE POLICY "profiles_update_own" ON profiles FOR UPDATE USING (auth.uid() = id);
+
+-- vendors
+CREATE POLICY "vendors_select_all" ON vendors FOR SELECT USING (is_active = true);
+CREATE POLICY "vendors_insert_own" ON vendors FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "vendors_update_own" ON vendors FOR UPDATE USING (auth.uid() = user_id);
+
+-- packages
+CREATE POLICY "packages_select_all" ON packages FOR SELECT USING (is_active = true);
+CREATE POLICY "packages_vendor_manage" ON packages FOR ALL USING (
+  EXISTS (SELECT 1 FROM vendors WHERE id = packages.vendor_id AND user_id = auth.uid())
+);
+
+-- products
+CREATE POLICY "products_select_all" ON products FOR SELECT USING (is_active = true);
+CREATE POLICY "products_vendor_manage" ON products FOR ALL USING (
+  EXISTS (SELECT 1 FROM vendors WHERE id = products.vendor_id AND user_id = auth.uid())
+);
+
+-- fabrics
+CREATE POLICY "fabrics_select_all" ON fabrics FOR SELECT USING (is_active = true);
+CREATE POLICY "fabrics_vendor_manage" ON fabrics FOR ALL USING (
+  EXISTS (SELECT 1 FROM vendors WHERE id = fabrics.vendor_id AND user_id = auth.uid())
+);
+
+-- reviews
+CREATE POLICY "reviews_select_all" ON reviews FOR SELECT USING (true);
+CREATE POLICY "reviews_insert_auth" ON reviews FOR INSERT WITH CHECK (auth.uid() = reviewer_id);
+CREATE POLICY "reviews_update_own" ON reviews FOR UPDATE USING (auth.uid() = reviewer_id);
+
+-- bookings
+CREATE POLICY "bookings_select_own" ON bookings FOR SELECT USING (
+  auth.uid() = user_id
+  OR EXISTS (SELECT 1 FROM vendors WHERE id = bookings.vendor_id AND user_id = auth.uid())
+);
+CREATE POLICY "bookings_insert_auth" ON bookings FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "bookings_update_own" ON bookings FOR UPDATE USING (auth.uid() = user_id);
+
+-- cart
+CREATE POLICY "cart_own" ON cart_items FOR ALL USING (auth.uid() = user_id);
+
+-- wishlist
+CREATE POLICY "wishlist_own" ON wishlist_items FOR ALL USING (auth.uid() = user_id);
+
+-- conversations
+CREATE POLICY "conversations_select_participants" ON conversations FOR SELECT USING (
+  auth.uid() = buyer_id
+  OR EXISTS (SELECT 1 FROM vendors WHERE id = conversations.vendor_id AND user_id = auth.uid())
+);
+
+-- messages
+CREATE POLICY "messages_select_participants" ON messages FOR SELECT USING (
+  EXISTS (
+    SELECT 1 FROM conversations c
+    WHERE c.id = messages.conversation_id
+    AND (
+      c.buyer_id = auth.uid()
+      OR EXISTS (SELECT 1 FROM vendors v WHERE v.id = c.vendor_id AND v.user_id = auth.uid())
+    )
+  )
+);
+CREATE POLICY "messages_insert_participants" ON messages FOR INSERT WITH CHECK (auth.uid() = sender_id);
+
+-- notifications
+CREATE POLICY "notifications_own" ON notifications FOR ALL USING (auth.uid() = user_id);
+
+-- STORAGE BUCKETS
+INSERT INTO storage.buckets (id, name, public) VALUES
+  ('product-images', 'product-images', true),
+  ('portfolio-images', 'portfolio-images', true),
+  ('fabric-images', 'fabric-images', true),
+  ('avatars', 'avatars', true),
+  ('vendor-logos', 'vendor-logos', true)
+ON CONFLICT (id) DO NOTHING;
