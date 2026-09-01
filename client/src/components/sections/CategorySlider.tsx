@@ -31,7 +31,7 @@ export default function CategorySlider({ categories }: CategorySliderProps) {
         className="flex overflow-x-auto scrollbar-hide select-none"
         style={{
           gap: '32px',
-          paddingLeft: '80px',
+          paddingLeft: 'var(--slider-pad)',
           paddingRight: 'var(--m)',
           paddingBottom: '8px',
         }}
@@ -46,13 +46,15 @@ export default function CategorySlider({ categories }: CategorySliderProps) {
             <div
               className="rounded-full overflow-hidden flex-shrink-0"
               style={{
-                width: '216px',
-                height: '216px',
+                width: 'var(--ci-size)',
+                height: 'var(--ci-size)',
                 border: '3px solid rgba(255,255,255,0.15)',
                 position: 'relative',
               }}
             >
               <img
+                loading="lazy"
+                decoding="async"
                 src={cat.image}
                 alt={cat.name}
                 className="w-full h-full object-cover"
@@ -65,7 +67,7 @@ export default function CategorySlider({ categories }: CategorySliderProps) {
             </div>
             <span
               className="font-semibold text-white text-center"
-              style={{ fontSize: '20px', fontWeight: 600 }}
+              style={{ fontSize: 'var(--ci-label)', fontWeight: 600 }}
             >
               {cat.name}
             </span>

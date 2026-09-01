@@ -23,6 +23,8 @@ export default function FabricCard({ fabric }: FabricCardProps) {
       {/* Image area */}
       <div className="relative overflow-hidden" style={{ height: '200px' }}>
         <img
+          loading="lazy"
+          decoding="async"
           src={fabric.images[0]}
           alt={fabric.name}
           className="w-full h-full object-cover"

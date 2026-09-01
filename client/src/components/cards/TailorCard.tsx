@@ -40,6 +40,8 @@ export default function TailorCard({ tailor }: TailorCardProps) {
             onMouseLeave={() => setHoveredImg(null)}
           >
             <img
+              loading="lazy"
+              decoding="async"
               src={img}
               alt={`Portfolio ${idx + 1}`}
               className="w-full h-full object-cover"
@@ -62,7 +64,7 @@ export default function TailorCard({ tailor }: TailorCardProps) {
               boxShadow: '0 2px 8px rgba(0,0,0,.15)',
             }}
           >
-            <img src={tailor.logoUrl} alt={tailor.name} className="w-full h-full object-cover" />
+            <img loading="lazy" decoding="async" src={tailor.logoUrl} alt={tailor.name} className="w-full h-full object-cover" />
           </div>
         )}
 

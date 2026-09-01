@@ -5,7 +5,9 @@ import Footer from '../components/layout/Footer'
 import Filters, { FilterState } from '../components/search/Filters'
 import ProductCard from '../components/cards/ProductCard'
 import FilterPill from '../components/ui/FilterPill'
-import { mockProducts } from '../lib/mockData'
+import { api } from '../lib/api'
+import { useApi } from '../hooks/useApi'
+import { SkeletonGrid, ErrorState } from '../components/ui/DataStates'
 import { Product } from '../types'
 
 type SortOption = 'relevance' | 'price-asc' | 'price-desc' | 'rating' | 'newest'
@@ -14,6 +16,7 @@ type ViewMode = 'grid' | 'list'
 export default function Search() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [sortBy, setSortBy] = useState<SortOption>('relevance')
   const [filters, setFilters] = useState<FilterState>({
     categories: [],
@@ -30,8 +33,16 @@ export default function Search() {
   const dateParam = searchParams.get('date') || ''
   const colorParam = searchParams.get('color') || ''
 
+  // Live catalogue from the API. Filtering/sorting stays client-side to keep
+  // the rich Filters sidebar working; push into the query as the catalogue grows.
+  const { data: products, loading, error, refetch } = useApi(
+    () => api.products.list({ pageSize: 100 }),
+    []
+  )
+  const allProducts = products ?? []
+
   const filteredProducts = useMemo(() => {
-    let result = [...mockProducts]
+    let result = [...allProducts]
 
     // Text search
     if (q) {
@@ -96,7 +107,7 @@ export default function Search() {
     }
 
     return result
-  }, [q, filters, sortBy])
+  }, [allProducts, q, filters, sortBy])
 
   const activeFilterPills: { label: string; onRemove: () => void }[] = []
 
@@ -122,13 +133,13 @@ export default function Search() {
     })
   )
 
-  const recommendedProducts = mockProducts.filter((p) => p.tags.includes('Top Rated') || p.tags.includes('Featured')).slice(0, 8)
+  const recommendedProducts = allProducts.filter((p) => p.tags.includes('Top Rated') || p.tags.includes('Featured')).slice(0, 8)
 
   return (
     <div className="min-h-screen bg-white">
       <Navbar />
 
-      <div style={{ paddingTop: '100px' }}>
+      <div>
         {/* Search header */}
         <div
           className="border-b"
@@ -191,7 +202,15 @@ export default function Search() {
             {/* Sort & view toggle */}
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-3">
-                <span style={{ fontSize: '13px', color: '#888' }}>Sort by:</span>
+                <button
+                  onClick={() => setFiltersOpen(true)}
+                  className="lg:hidden flex items-center gap-2 rounded-lg font-semibold"
+                  style={{ border: '1px solid #e8e8e4', padding: '9px 14px', fontSize: '13px', minHeight: '44px' }}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 5h18M6 12h12M10 19h4" /></svg>
+                  Filters{activeFilterPills.length > 0 ? ` (${activeFilterPills.length})` : ''}
+                </button>
+                <span className="hidden lg:inline" style={{ fontSize: '13px', color: '#888' }}>Sort by:</span>
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as SortOption)}
@@ -240,14 +259,20 @@ export default function Search() {
               </div>
             </div>
 
-            {filteredProducts.length === 0 ? (
+            {error ? (
+              <ErrorState message={error} onRetry={refetch} />
+            ) : loading ? (
+              <SkeletonGrid count={9} columns={3} height={260} />
+            ) : filteredProducts.length === 0 ? (
               <div className="text-center py-24">
-                <div style={{ fontSize: '64px', marginBottom: '16px' }}>🔍</div>
+                <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#ccc" strokeWidth="2" style={{ margin: '0 auto 16px' }}>
+                  <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
+                </svg>
                 <h3 className="font-semibold mb-2" style={{ fontSize: '20px' }}>No products found</h3>
                 <p style={{ fontSize: '15px', color: '#888' }}>Try adjusting your search or filters</p>
               </div>
             ) : viewMode === 'grid' ? (
-              <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+              <div className="rg grid gap-3" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
                 {filteredProducts.map((product, idx) => (
                   <div
                     key={product.id}
@@ -285,7 +310,7 @@ export default function Search() {
             <h2 className="font-bold" style={{ fontSize: '20px' }}>Recommended for You</h2>
             <Link to="/search" style={{ fontSize: '13px', fontWeight: 500, color: '#FF698D' }}>See All →</Link>
           </div>
-          <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+          <div className="rg grid gap-3" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
             {recommendedProducts.map((product, idx) => (
               <div key={product.id} style={{ opacity: 0, animation: `float-in 0.55s ease ${(idx % 4) * 0.1}s forwards` }}>
                 <ProductCard product={product} />
@@ -296,6 +321,33 @@ export default function Search() {
       </div>
 
       <Footer />
+
+      {/* Mobile filter sheet — the sidebar is desktop-only, so without this
+          there is no way to filter on a phone. */}
+      {filtersOpen && (
+        <div className="lg:hidden fixed inset-0 flex flex-col justify-end" style={{ background: 'rgba(0,0,0,0.45)', zIndex: 200, animation: 'qv-fade .2s ease-out both' }} onClick={() => setFiltersOpen(false)}>
+          <div
+            className="flex flex-col rounded-t-[20px] bg-white"
+            style={{ maxHeight: '86dvh', animation: 'sheet-up .22s ease-out both' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between flex-shrink-0" style={{ padding: '16px 20px', borderBottom: '1px solid #f0f0ec' }}>
+              <h2 className="font-bold" style={{ fontSize: '17px' }}>Filters</h2>
+              <button onClick={() => setFiltersOpen(false)} aria-label="Close filters" className="flex items-center justify-center" style={{ width: '44px', height: '44px', margin: '-10px' }}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#191917" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto" style={{ padding: '16px 20px' }}>
+              <Filters onFiltersChange={setFilters} />
+            </div>
+            <div className="flex-shrink-0" style={{ padding: '12px 20px 20px', borderTop: '1px solid #f0f0ec' }}>
+              <button onClick={() => setFiltersOpen(false)} className="w-full rounded-full font-semibold" style={{ height: '50px', background: '#FFC015', color: '#191917', fontSize: '15px' }}>
+                Show {filteredProducts.length} {filteredProducts.length === 1 ? 'result' : 'results'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

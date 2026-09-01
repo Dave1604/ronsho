@@ -1,15 +1,19 @@
-import { useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useState, useRef } from 'react'
+import { useParams, Link, useNavigate } from 'react-router-dom'
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
 import RatingStars from '../components/ui/RatingStars'
-import { mockTailors, mockReviews } from '../lib/mockData'
+import { mockReviews } from '../lib/mockData'
+import { api } from '../lib/api'
+import { useApi } from '../hooks/useApi'
+import { ErrorState } from '../components/ui/DataStates'
 import { Package } from '../types'
 
 type Tab = 'overview' | 'portfolio' | 'reviews' | 'packages'
 
 export default function TailorProfile() {
   const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState<Tab>('overview')
   const [selectedPackage, setSelectedPackage] = useState<Package | null>(null)
   const [bookingStyle, setBookingStyle] = useState('')
@@ -17,21 +21,53 @@ export default function TailorProfile() {
   const [bookingDate, setBookingDate] = useState('')
   const [bookingNotes, setBookingNotes] = useState('')
   const [isSaved, setIsSaved] = useState(false)
+  const orderRef = useRef<HTMLElement>(null)
 
-  const tailor = mockTailors.find((t) => t.id === id) || mockTailors[0]
+  const { data: tailor, loading, error, refetch } = useApi(
+    () => api.tailors.get(id!),
+    [id]
+  )
 
-  if (!tailor) {
+  const scrollToOrder = () => {
+    orderRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  // ---- Loading / error / not-found states ----
+  if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold mb-2">Tailor not found</h1>
-          <Link to="/tailors" className="text-blue-600 underline">Back to Tailors</Link>
+      <div className="min-h-screen bg-white">
+        <Navbar />
+        <div style={{ background: '#191917', height: '340px' }} />
+        <div style={{ padding: '40px var(--m)' }}>
+          <div className="ronsho-shimmer rounded-2xl" style={{ height: '28px', width: '260px', marginBottom: '20px' }} />
+          <div className="ronsho-shimmer rounded-2xl" style={{ height: '16px', width: '80%', marginBottom: '10px' }} />
+          <div className="ronsho-shimmer rounded-2xl" style={{ height: '16px', width: '60%' }} />
         </div>
       </div>
     )
   }
 
-  const activePackage = selectedPackage || tailor.packages[1]
+  if (error || !tailor) {
+    return (
+      <div className="min-h-screen bg-white">
+        <Navbar />
+        <div style={{ paddingTop: '120px' }}>
+          {error ? (
+            <ErrorState message={error} onRetry={refetch} />
+          ) : (
+            <div className="text-center" style={{ padding: '64px 16px' }}>
+              <h1 className="text-2xl font-bold mb-2">Tailor not found</h1>
+              <p style={{ color: '#888', marginBottom: '16px' }}>This tailor may no longer be available.</p>
+              <Link to="/tailors" className="font-medium" style={{ color: '#FF698D' }}>← Back to Tailors</Link>
+            </div>
+          )}
+        </div>
+        <Footer />
+      </div>
+    )
+  }
+
+  const activePackage = selectedPackage || tailor.packages[1] || tailor.packages[0]
 
   const ratingBreakdown = [5, 4, 3, 2, 1].map((r) => {
     const count = mockReviews.filter((rv) => rv.rating === r).length
@@ -69,7 +105,7 @@ export default function TailorProfile() {
               style={{ width: '160px', height: '160px' }}
             >
               <img
-                src={tailor.logoUrl || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=160&auto=format&fit=crop'}
+                src={tailor.logoUrl || 'https://images.pexels.com/photos/27898171/pexels-photo-27898171.jpeg?auto=compress&cs=tinysrgb&w=160'}
                 alt={tailor.name}
                 className="w-full h-full object-cover rounded-[18px]"
               />
@@ -148,10 +184,11 @@ export default function TailorProfile() {
             {/* CTAs */}
             <div className="flex items-center gap-3 flex-wrap">
               <button
+                onClick={() => navigate(`/tailors/${id}/order`)}
                 className="rounded-full font-semibold"
                 style={{ height: '48px', padding: '0 32px', background: '#FFC015', color: '#191917', fontSize: '15px' }}
               >
-                Book Now
+                Start Custom Order
               </button>
               <button
                 className="rounded-full font-medium"
@@ -293,7 +330,7 @@ export default function TailorProfile() {
                     View All →
                   </button>
                 </div>
-                <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                <div className="rg grid gap-2" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
                   {tailor.portfolioImages.slice(0, 6).map((img, idx) => (
                     <div key={idx} className="rounded-[12px] overflow-hidden" style={{ aspectRatio: '1', cursor: 'pointer' }}>
                       <img src={img} alt={`Portfolio ${idx + 1}`} className="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />
@@ -308,7 +345,7 @@ export default function TailorProfile() {
           {activeTab === 'portfolio' && (
             <div>
               <h2 className="font-bold mb-6" style={{ fontSize: '20px' }}>Portfolio ({tailor.portfolioImages.length} photos)</h2>
-              <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+              <div className="rg grid gap-3" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
                 {tailor.portfolioImages.map((img, idx) => (
                   <div
                     key={idx}
@@ -390,7 +427,7 @@ export default function TailorProfile() {
           {activeTab === 'packages' && (
             <div>
               <h2 className="font-bold mb-6" style={{ fontSize: '20px' }}>Packages</h2>
-              <div className="grid gap-5" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+              <div className="rg grid gap-5" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
                 {tailor.packages.map((pkg) => (
                   <div
                     key={pkg.id}
@@ -450,6 +487,7 @@ export default function TailorProfile() {
 
         {/* Booking sidebar */}
         <aside
+          ref={orderRef}
           className="flex-shrink-0 hidden lg:block"
           style={{
             width: '340px',
@@ -500,7 +538,10 @@ export default function TailorProfile() {
             className="rounded-[20px] p-6"
             style={{ border: '1.5px solid #e8e8e4' }}
           >
-            <h3 className="font-bold mb-4" style={{ fontSize: '16px' }}>Book {tailor.name}</h3>
+            <h3 className="font-bold mb-1" style={{ fontSize: '16px' }}>Start your custom order</h3>
+            <p style={{ fontSize: '13px', color: '#888', marginBottom: '16px' }}>
+              Tell {tailor.name} what you want made. You'll add measurements at the next step.
+            </p>
 
             <div className="flex flex-col gap-4">
               <div>
@@ -559,12 +600,38 @@ export default function TailorProfile() {
                 />
               </div>
 
+              {/* Escrow trust badge */}
+              <div
+                className="flex items-start gap-2.5 rounded-xl p-3"
+                style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.25)' }}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#16A34A" strokeWidth="2" className="flex-shrink-0 mt-0.5">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                <p style={{ fontSize: '12px', color: '#15803D', lineHeight: 1.5 }}>
+                  <strong>Payment protected.</strong> Ronsho holds your money in escrow and only releases it to the tailor once you confirm delivery.
+                </p>
+              </div>
+
               <button
+                onClick={() => navigate(`/tailors/${id}/order`, {
+                  state: {
+                    style: bookingStyle,
+                    fabric: bookingFabric,
+                    deliveryDate: bookingDate,
+                    packageId: activePackage.id,
+                    startStep: 2,
+                  },
+                })}
                 className="w-full rounded-full font-semibold"
                 style={{ height: '50px', background: '#FFC015', color: '#191917', fontSize: '16px' }}
               >
-                Book Now — ₦{activePackage.price.toLocaleString()}
+                Continue to Measurements → ₦{activePackage.price.toLocaleString()}
               </button>
+              <p style={{ fontSize: '11px', color: '#aaa', textAlign: 'center' }}>
+                No charge yet — you'll review everything before paying.
+              </p>
             </div>
           </div>
 
@@ -575,13 +642,13 @@ export default function TailorProfile() {
           >
             <div className="flex flex-col gap-2">
               {[
-                { icon: '📦', label: 'Delivery', value: tailor.deliveryDays },
-                { icon: '💬', label: 'Response', value: tailor.responseTime },
-                { icon: '✅', label: 'Orders done', value: tailor.ordersCompleted.toLocaleString() },
-                { icon: '🌍', label: 'Languages', value: tailor.languages.join(', ') },
-              ].map(({ icon, label, value }) => (
+                { label: 'Delivery', value: tailor.deliveryDays },
+                { label: 'Response', value: tailor.responseTime },
+                { label: 'Orders done', value: tailor.ordersCompleted.toLocaleString() },
+                { label: 'Languages', value: tailor.languages.join(', ') },
+              ].map(({ label, value }) => (
                 <div key={label} className="flex items-center justify-between">
-                  <span style={{ fontSize: '13px', color: '#888' }}>{icon} {label}</span>
+                  <span style={{ fontSize: '13px', color: '#888' }}>{label}</span>
                   <span style={{ fontSize: '13px', fontWeight: 600, color: '#191917' }}>{value}</span>
                 </div>
               ))}

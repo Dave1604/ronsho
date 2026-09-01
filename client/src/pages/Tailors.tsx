@@ -3,17 +3,19 @@ import { Link } from 'react-router-dom'
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
 import TailorCard from '../components/cards/TailorCard'
-import { mockTailors } from '../lib/mockData'
+import { api } from '../lib/api'
+import { useApi } from '../hooks/useApi'
+import { SkeletonGrid, ErrorState } from '../components/ui/DataStates'
 
 const STYLE_CHIPS = ['Men', 'Women', 'Agbada', 'Bridal', 'Senator', 'Kaftan', 'Corporate', 'Ankara', 'Aso-ebi', 'Kids']
 
 const CATEGORY_CARDS = [
-  { name: 'Agbada Specialists', image: 'https://images.unsplash.com/photo-1558769132-40a05c5e9e0d?w=300&auto=format&fit=crop', count: 24 },
-  { name: 'Bridal Designers', image: 'https://images.unsplash.com/photo-1509631179647-0177331693ae?w=300&auto=format&fit=crop', count: 18 },
-  { name: 'Corporate Tailors', image: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=300&auto=format&fit=crop', count: 31 },
-  { name: 'Ankara Styles', image: 'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?w=300&auto=format&fit=crop', count: 42 },
-  { name: 'Kids Fashion', image: 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=300&auto=format&fit=crop', count: 15 },
-  { name: 'Traditional Wear', image: 'https://images.unsplash.com/photo-1576566588028-4147f3842f27?w=300&auto=format&fit=crop', count: 29 },
+  { name: 'Agbada Specialists', image: 'https://images.pexels.com/photos/37227513/pexels-photo-37227513.jpeg?auto=compress&cs=tinysrgb&w=600', count: 24 },
+  { name: 'Bridal Designers', image: 'https://images.pexels.com/photos/27898171/pexels-photo-27898171.jpeg?auto=compress&cs=tinysrgb&w=300', count: 18 },
+  { name: 'Corporate Tailors', image: 'https://images.pexels.com/photos/34214461/pexels-photo-34214461.jpeg?auto=compress&cs=tinysrgb&w=300', count: 31 },
+  { name: 'Ankara Styles', image: 'https://images.pexels.com/photos/34550152/pexels-photo-34550152.jpeg?auto=compress&cs=tinysrgb&w=300', count: 42 },
+  { name: 'Kids Fashion', image: 'https://images.pexels.com/photos/37616472/pexels-photo-37616472.jpeg?auto=compress&cs=tinysrgb&w=300', count: 15 },
+  { name: 'Traditional Wear', image: 'https://images.pexels.com/photos/7616577/pexels-photo-7616577.jpeg?auto=compress&cs=tinysrgb&w=300', count: 29 },
 ]
 
 export default function Tailors() {
@@ -22,6 +24,13 @@ export default function Tailors() {
   const [minRating, setMinRating] = useState(0)
   const [sortBy, setSortBy] = useState<'rating' | 'price' | 'orders'>('rating')
 
+  // Live data from the API. Filtering/sorting stays client-side for now; when
+  // the catalogue grows, push these into the query (see api.tailors.list).
+  const { data: tailors, loading, error, refetch } = useApi(
+    () => api.tailors.list({ pageSize: 50 }),
+    []
+  )
+
   const toggleChip = (chip: string) => {
     setActiveChips((prev) =>
       prev.includes(chip) ? prev.filter((c) => c !== chip) : [...prev, chip]
@@ -29,7 +38,7 @@ export default function Tailors() {
   }
 
   const filteredTailors = useMemo(() => {
-    let result = [...mockTailors]
+    let result = [...(tailors ?? [])]
 
     if (searchQuery) {
       const lower = searchQuery.toLowerCase()
@@ -66,7 +75,7 @@ export default function Tailors() {
     }
 
     return result
-  }, [searchQuery, activeChips, minRating, sortBy])
+  }, [tailors, searchQuery, activeChips, minRating, sortBy])
 
   const topRated = filteredTailors.filter((t) => t.rating >= 4.8).slice(0, 4)
   const nearYou = filteredTailors.filter((t) => t.location.includes('Lagos')).slice(0, 4)
@@ -91,7 +100,7 @@ export default function Tailors() {
       >
         {/* BG image */}
         <img
-          src="https://images.unsplash.com/photo-1509631179647-0177331693ae?w=1920&auto=format&fit=crop"
+          src="https://images.pexels.com/photos/37810843/pexels-photo-37810843.jpeg?auto=compress&cs=tinysrgb&w=300"
           alt=""
           className="absolute inset-0 w-full h-full object-cover opacity-30"
         />
@@ -177,6 +186,18 @@ export default function Tailors() {
 
       <div style={{ paddingLeft: 'var(--m)', paddingRight: 'var(--m)' }}>
 
+        {error ? (
+          <ErrorState message={error} onRetry={refetch} />
+        ) : loading ? (
+          <section style={{ paddingTop: 'var(--gap)', paddingBottom: 'var(--gap)' }}>
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="font-bold" style={{ fontSize: '20px' }}>Top Rated</h2>
+            </div>
+            <SkeletonGrid count={4} columns={4} />
+          </section>
+        ) : (
+        <>
+
         {/* Top Rated section */}
         {topRated.length > 0 && (
           <section style={{ paddingTop: 'var(--gap)', paddingBottom: 'var(--gap)' }}>
@@ -184,7 +205,7 @@ export default function Tailors() {
               <h2 className="font-bold" style={{ fontSize: '20px' }}>Top Rated</h2>
               <span style={{ fontSize: '13px', color: '#FF698D', fontWeight: 500, cursor: 'pointer' }}>See All →</span>
             </div>
-            <div className="grid gap-5" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+            <div className="rg grid gap-5" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
               {topRated.map((tailor) => (
                 <TailorCard key={tailor.id} tailor={tailor} />
               ))}
@@ -199,7 +220,7 @@ export default function Tailors() {
               <h2 className="font-bold" style={{ fontSize: '20px' }}>Near You in Lagos</h2>
               <span style={{ fontSize: '13px', color: '#FF698D', fontWeight: 500, cursor: 'pointer' }}>See All →</span>
             </div>
-            <div className="grid gap-5" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+            <div className="rg grid gap-5" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
               {nearYou.map((tailor) => (
                 <TailorCard key={tailor.id} tailor={tailor} />
               ))}
@@ -214,7 +235,7 @@ export default function Tailors() {
               <h2 className="font-bold" style={{ fontSize: '20px' }}>Recommended for You</h2>
               <span style={{ fontSize: '13px', color: '#FF698D', fontWeight: 500, cursor: 'pointer' }}>See All →</span>
             </div>
-            <div className="grid gap-5" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+            <div className="rg grid gap-5" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
               {recommended.map((tailor) => (
                 <TailorCard key={tailor.id} tailor={tailor} />
               ))}
@@ -227,7 +248,7 @@ export default function Tailors() {
           <div className="flex items-center justify-between mb-6">
             <h2 className="font-bold" style={{ fontSize: '20px' }}>Browse by Category</h2>
           </div>
-          <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+          <div className="rg grid gap-4" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
             {CATEGORY_CARDS.map((cat) => (
               <Link
                 key={cat.name}
@@ -266,7 +287,7 @@ export default function Tailors() {
                 <p style={{ fontSize: '16px', color: '#888' }}>No tailors match your search. Try different filters.</p>
               </div>
             ) : (
-              <div className="grid gap-5" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+              <div className="rg grid gap-5" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
                 {filteredTailors.map((tailor) => (
                   <TailorCard key={tailor.id} tailor={tailor} />
                 ))}
@@ -274,6 +295,8 @@ export default function Tailors() {
             )}
           </section>
         ) : null}
+        </>
+        )}
       </div>
 
       <Footer />

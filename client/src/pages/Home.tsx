@@ -17,17 +17,28 @@ import { Product } from '../types'
 
 const WORDS = ['Tailors', 'Fabrics', 'Ready Made', 'Style', 'Ronsho']
 
+// Pad short categories from a per-category offset (and de-dupe) so every section
+// shows a DIFFERENT mix rather than the same first products repeated everywhere.
+const CAT_OFFSET: Record<string, number> = {
+  discounted: 0, new: 2, men: 4, women: 6, kids: 8, couple: 10, corporate: 12,
+}
 function getProductsByCategory(cat: Product['category'], count = 8) {
-  const filtered = mockProducts.filter((p) => p.category === cat)
-  while (filtered.length < count) {
-    filtered.push(...mockProducts.slice(0, count - filtered.length))
+  const result = mockProducts.filter((p) => p.category === cat)
+  let i = CAT_OFFSET[cat] ?? 0
+  let guard = 0
+  while (result.length < count && guard++ < mockProducts.length * 2) {
+    const cand = mockProducts[i % mockProducts.length]
+    if (!result.some((p) => p.id === cand.id)) result.push(cand)
+    i++
   }
-  return filtered.slice(0, count)
+  return result.slice(0, count)
 }
 
-function measureWord(w: string): number {
+// Measure at the word's *rendered* size — the font-size shrinks on mobile, so a
+// hardcoded 64px would size the wrap far too wide there.
+function measureWord(w: string, fontSize: string): number {
   const t = document.createElement('span')
-  t.style.cssText = 'position:absolute;visibility:hidden;top:-9999px;font-size:64px;font-weight:500;font-family:GCArturm,sans-serif;white-space:nowrap;'
+  t.style.cssText = `position:absolute;visibility:hidden;top:-9999px;font-size:${fontSize};font-weight:500;font-family:GCArturm,sans-serif;white-space:nowrap;`
   t.textContent = w
   document.body.appendChild(t)
   const wd = t.offsetWidth
@@ -50,7 +61,14 @@ export default function Home() {
     const nxt = wordNxtRef.current
     if (!wrap || !cur || !nxt) return
 
-    wrap.style.width = measureWord(WORDS[0]) + 'px'
+    // Fix the wrap to the widest word so it never resizes mid-swap (prevents
+    // the rotating word from colliding with the text that follows it).
+    const sizeWrap = () => {
+      const fs = getComputedStyle(cur).fontSize
+      wrap.style.width = Math.max(...WORDS.map((w) => measureWord(w, fs))) + 4 + 'px'
+    }
+    sizeWrap()
+    window.addEventListener('resize', sizeWrap)
 
     const timer = setInterval(() => {
       const ni = (idxRef.current + 1) % WORDS.length
@@ -61,7 +79,6 @@ export default function Home() {
       nxt.style.opacity = '1'
       nxt.getBoundingClientRect() // force reflow
       requestAnimationFrame(() => {
-        wrap.style.width = measureWord(nw) + 'px'
         cur.style.transition = 'transform 0.52s cubic-bezier(0.76,0,0.24,1),opacity 0.4s ease'
         cur.style.transform = 'translateY(-110%)'
         cur.style.opacity = '0'
@@ -79,7 +96,10 @@ export default function Home() {
         }, 540)
       })
     }, 2800)
-    return () => clearInterval(timer)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('resize', sizeWrap)
+    }
   }, [])
 
   // Sticky search bar visibility
@@ -225,15 +245,24 @@ export default function Home() {
         <div className="ac">
           <div className="ac-img">
             <img
-              src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=420&auto=format&fit=crop"
+              src="https://images.pexels.com/photos/32853982/pexels-photo-32853982.jpeg?auto=compress&cs=tinysrgb&w=500"
               alt="Fashion model"
             />
           </div>
           <div className="acd">
             <h2>Your Style.<br />Your Culture.<br />Your Ronsho.</h2>
-            <p>Sign up today and connect with the best tailors, discover authentic fabrics, and celebrate Nigerian fashion like never before.</p>
+            <p>Connect with the best tailors, discover authentic fabrics, and shop ready-made Nigerian fashion — with every order protected by escrow.</p>
             <div className="ac-actions">
               <button className="bsu">Sign Up Free</button>
+              <Link to="/tailors" className="bsu-alt">Explore Tailors</Link>
+            </div>
+            <div className="ac-trust">
+              {['Escrow-protected payments', '200+ verified tailors', 'Nationwide delivery'].map((t) => (
+                <span key={t} className="ac-chip">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#191917" strokeWidth="2.5"><polyline points="20 6 9 17 4 12" /></svg>
+                  {t}
+                </span>
+              ))}
             </div>
           </div>
         </div>

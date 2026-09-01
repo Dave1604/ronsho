@@ -62,7 +62,7 @@ export default function Fabrics() {
         }}
       >
         <img
-          src="https://images.unsplash.com/photo-1528822855466-1f9de9d4ff66?w=1920&auto=format&fit=crop"
+          src="https://images.unsplash.com/photo-1552710307-537199cd41c0?w=1200&auto=format&fit=crop"
           alt=""
           className="absolute inset-0 w-full h-full object-cover opacity-25"
         />
@@ -158,7 +158,7 @@ export default function Fabrics() {
                 <p style={{ fontSize: '16px', color: '#888' }}>No fabrics match your filters.</p>
               </div>
             ) : (
-              <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+              <div className="rg grid gap-4" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
                 {filteredFabrics.map((fabric) => (
                   <FabricCard key={fabric.id} fabric={fabric} />
                 ))}
@@ -176,7 +176,7 @@ export default function Fabrics() {
                 </div>
                 <button onClick={() => setActiveType('Ankara')} style={{ fontSize: '13px', color: '#FF698D', fontWeight: 500 }}>See All →</button>
               </div>
-              <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+              <div className="rg grid gap-4" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
                 {ankaraFabrics.map((fabric) => (
                   <FabricCard key={fabric.id} fabric={fabric} />
                 ))}
@@ -192,7 +192,7 @@ export default function Fabrics() {
                 </div>
                 <button onClick={() => setActiveType('Aso-oke')} style={{ fontSize: '13px', color: '#FF698D', fontWeight: 500 }}>See All →</button>
               </div>
-              <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+              <div className="rg grid gap-4" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
                 {asoOkeFabrics.map((fabric) => (
                   <FabricCard key={fabric.id} fabric={fabric} />
                 ))}
@@ -240,7 +240,7 @@ export default function Fabrics() {
                 </div>
                 <button onClick={() => setActiveType('Adire')} style={{ fontSize: '13px', color: '#FF698D', fontWeight: 500 }}>See All →</button>
               </div>
-              <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+              <div className="rg grid gap-4" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
                 {adireFabrics.map((fabric) => (
                   <FabricCard key={fabric.id} fabric={fabric} />
                 ))}
@@ -256,7 +256,7 @@ export default function Fabrics() {
                 </div>
                 <button onClick={() => setActiveType('Lace')} style={{ fontSize: '13px', color: '#FF698D', fontWeight: 500 }}>See All →</button>
               </div>
-              <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+              <div className="rg grid gap-4" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
                 {laceFabrics.map((fabric) => (
                   <FabricCard key={fabric.id} fabric={fabric} />
                 ))}

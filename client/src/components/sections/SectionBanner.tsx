@@ -15,17 +15,17 @@ export default function SectionBanner({
 }: SectionBannerProps) {
   return (
     <div
-      className="flex items-center justify-between rounded-[16px] px-8 py-5 mb-4"
+      className="sb flex items-center justify-between rounded-[16px] px-8 py-5 mb-4"
       style={{
         background: gradient,
-        minHeight: '110px',
+        minHeight: 'var(--sb-h)',
       }}
     >
       {/* Title & see all */}
       <div>
         <h2
           className="font-medium mb-1"
-          style={{ fontSize: '28px', fontWeight: 500, color: titleColor }}
+          style={{ fontSize: 'var(--sb-title)', fontWeight: 500, color: titleColor }}
         >
           {title}
         </h2>
@@ -39,18 +39,20 @@ export default function SectionBanner({
       </div>
 
       {/* Circle images */}
-      <div className="flex items-center" style={{ gap: '16px' }}>
+      <div className="sb-circles flex items-center" style={{ gap: '16px' }}>
         {circleImages.slice(0, 4).map((img, idx) => (
           <div
             key={idx}
             className="rounded-full overflow-hidden flex-shrink-0"
             style={{
-              width: '80px',
-              height: '80px',
+              width: 'var(--sb-circle)',
+              height: 'var(--sb-circle)',
               border: '2px solid rgba(255,255,255,0.5)',
             }}
           >
             <img
+              loading="lazy"
+              decoding="async"
               src={img}
               alt={`Preview ${idx + 1}`}
               className="w-full h-full object-cover"

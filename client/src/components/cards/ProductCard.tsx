@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Product } from '../../types'
+import ProductQuickView from './ProductQuickView'
 
 interface ProductCardProps {
   product: Product
@@ -20,6 +21,7 @@ function StarRating({ rating }: { rating: number }) {
 
 export default function ProductCard({ product, animationDelay = 0 }: ProductCardProps) {
   const [isHovered, setIsHovered] = useState(false)
+  const [quickView, setQuickView] = useState(false)
 
   const discount = product.originalPrice
     ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
@@ -27,24 +29,41 @@ export default function ProductCard({ product, animationDelay = 0 }: ProductCard
 
   return (
     <div
-      className="product-card relative bg-white rounded-[20px] overflow-hidden flex flex-col"
+      className="product-card relative bg-white rounded-[20px] overflow-hidden flex flex-col cursor-pointer"
       style={{
-        height: '381px',
+        height: 'var(--pc-h)',
         border: '1px solid #e8e8e4',
-        transition: 'box-shadow 0.3s ease',
-        boxShadow: isHovered ? '0 8px 28px rgba(0,0,0,.12)' : 'none',
+        transition: 'box-shadow 0.3s ease, transform 0.3s ease',
+        boxShadow: isHovered ? '0 10px 30px rgba(0,0,0,.13)' : 'none',
+        transform: isHovered ? 'translateY(-3px)' : 'none',
         animationDelay: `${animationDelay}s`,
       }}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
+      onClick={() => setQuickView(true)}
     >
+      {quickView && <ProductQuickView product={product} onClose={() => setQuickView(false)} />}
       {/* Image area */}
-      <div className="relative overflow-hidden flex-shrink-0" style={{ height: '276px' }}>
+      <div className="relative overflow-hidden flex-shrink-0" style={{ height: 'var(--pc-img-h)' }}>
         <img
+          loading="lazy"
+          decoding="async"
           src={product.images[0]}
           alt={product.name}
           className="card-image w-full h-full object-cover"
+          style={{ transition: 'transform 0.5s ease', transform: isHovered ? 'scale(1.05)' : 'scale(1)' }}
         />
+
+        {/* Quick-view overlay on hover */}
+        <div
+          className="absolute inset-0 flex items-center justify-center"
+          style={{ background: 'rgba(15,15,14,0.28)', opacity: isHovered ? 1 : 0, transition: 'opacity 0.25s ease', pointerEvents: 'none' }}
+        >
+          <span className="flex items-center gap-2 rounded-full font-semibold" style={{ background: '#fff', color: '#191917', padding: '9px 18px', fontSize: '13px' }}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#191917" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+            Quick view
+          </span>
+        </div>
 
         {/* Delivery badge */}
         <div
@@ -74,27 +93,6 @@ export default function ProductCard({ product, animationDelay = 0 }: ProductCard
           </div>
         )}
 
-        {/* Chevron navigation */}
-        <div className="absolute bottom-3 right-3 flex gap-1">
-          <button
-            className="w-6 h-6 rounded-full flex items-center justify-center"
-            style={{ background: '#191917' }}
-            aria-label="Previous"
-          >
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3">
-              <polyline points="15 18 9 12 15 6"/>
-            </svg>
-          </button>
-          <button
-            className="w-6 h-6 rounded-full flex items-center justify-center"
-            style={{ background: '#FFC015' }}
-            aria-label="Next"
-          >
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#191917" strokeWidth="3">
-              <polyline points="9 18 15 12 9 6"/>
-            </svg>
-          </button>
-        </div>
       </div>
 
       {/* Info area */}
@@ -102,26 +100,28 @@ export default function ProductCard({ product, animationDelay = 0 }: ProductCard
         {/* Product name */}
         <p
           className="font-normal leading-snug line-clamp-2"
-          style={{ fontSize: '18px', fontWeight: 400 }}
+          style={{ fontSize: 'var(--pn-size)', fontWeight: 400 }}
         >
           {product.name}
         </p>
 
         {/* Vendor row */}
-        <div className="flex items-center justify-between mt-1">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2 mt-1">
+          <div className="flex items-center gap-2 min-w-0">
             {product.vendorLogo && (
               <img
+                loading="lazy"
+                decoding="async"
                 src={product.vendorLogo}
                 alt={product.vendorName}
-                className="w-5 h-5 rounded-full object-cover"
+                className="w-5 h-5 rounded-full object-cover flex-shrink-0"
               />
             )}
-            <span style={{ fontSize: '11px', fontWeight: 600, color: '#888' }}>
+            <span className="truncate" style={{ fontSize: '11px', fontWeight: 600, color: '#888' }}>
               {product.vendorName}
             </span>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 flex-shrink-0">
             <span style={{ fontSize: '12px', fontWeight: 700, color: '#555' }}>
               {product.rating}
             </span>
@@ -151,6 +151,7 @@ export default function ProductCard({ product, animationDelay = 0 }: ProductCard
 
           {/* Try On hover button */}
           <button
+            onClick={(e) => e.stopPropagation()}
             className="try-on-btn btn-gradient text-white text-xs font-semibold px-3 py-1.5 rounded-full"
           >
             Try On

@@ -25,6 +25,21 @@
   --m: 120px;
   --font: 'GCArturm', sans-serif;
   --gap: 56px;
+  /* Dimensions the mobile block re-sizes. Components that set these inline
+     read them as var(--x) so a media query can still reach them. */
+  --slider-pad: 80px;
+  --pc-h: 381px;
+  --pc-img-h: 276px;
+  --pn-size: 18px;
+  --ci-size: 216px;
+  --ci-label: 20px;
+  --sb-h: 110px;
+  --sb-title: 28px;
+  --sb-circle: 80px;
+  --wc-w: 320px;
+  --wc-h: 420px;
+  --qv-media: auto;
+  --qv-media-min: 300px;
 }
 
 * { margin:0; padding:0; box-sizing:border-box; }
@@ -36,14 +51,20 @@ html { scroll-behavior:smooth; }
 nav { position:sticky; top:0; z-index:100; background:#191917; height:100px; display:flex; align-items:center; justify-content:space-between; padding:0 var(--m); gap:32px; }
 .nl img { height:32px; }
 .nm { display:flex; gap:36px; list-style:none; font-size:20px; font-weight:500; }
-.nm a { text-decoration:none; color:rgba(255,255,255,0.85); transition:color .2s; }
+.nm a { text-decoration:none; color:rgba(255,255,255,0.85); transition:color .2s; white-space:nowrap; }
 .nm a:hover,.nm a.active { color:#FFC115; }
 .nr { display:flex; align-items:center; gap:16px; }
 .btr { background:none; border:none; cursor:pointer; padding:0; display:flex; align-items:center; height:45px; }
 .btr img { height:45px; display:block; }
-.bvd { height:45px; background:transparent; border:1.5px solid rgba(255,255,255,0.35); color:rgba(255,255,255,0.85); font-size:16px; font-weight:500; padding:0 22px; border-radius:24px; cursor:pointer; transition:all .2s; font-family:var(--font); white-space:nowrap; }
+.bvd { display:inline-flex; align-items:center; justify-content:center; height:45px; background:transparent; border:1.5px solid rgba(255,255,255,0.35); color:rgba(255,255,255,0.85); font-size:16px; font-weight:500; padding:0 22px; border-radius:24px; cursor:pointer; transition:all .2s; font-family:var(--font); white-space:nowrap; text-decoration:none; line-height:1; }
 .bvd:hover { border-color:#FFC115; color:#FFC115; }
 .ni { display:flex; gap:18px; align-items:center; }
+.nb { display:none; background:none; border:none; cursor:pointer; padding:0; width:44px; height:44px; align-items:center; justify-content:center; }
+.nd { display:none; position:fixed; left:0; right:0; top:64px; background:#191917; border-top:1px solid rgba(255,255,255,.08); padding:4px var(--m) 20px; z-index:99; flex-direction:column; box-shadow:0 18px 40px rgba(0,0,0,.45); animation:nd-in .2s ease-out both; }
+@keyframes nd-in { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+.nd a { display:flex; align-items:center; min-height:52px; color:rgba(255,255,255,.85); text-decoration:none; font-size:17px; font-weight:500; border-bottom:1px solid rgba(255,255,255,.07); }
+.nd a.active { color:#FFC115; }
+.nd .bvd { display:inline-flex; margin-top:18px; width:100%; }
 
 /* ── Hero (exact from HTML) ── */
 .hero { position:relative; height:100vh; overflow:hidden; background:#0a0a0a; display:flex; flex-direction:column; }
@@ -175,8 +196,11 @@ nav { position:sticky; top:0; z-index:100; background:#191917; height:100px; dis
 .acd { flex:1; display:flex; flex-direction:column; justify-content:center; padding:48px 56px; gap:16px; }
 .acd h2 { font-size:40px; font-weight:500; color:var(--tx); line-height:1.2; }
 .acd p { font-size:18px; color:rgba(25,25,23,.7); line-height:1.5; max-width:420px; }
-.ac-actions { display:flex; justify-content:flex-end; margin-top:8px; }
-.bsu { height:45px; background:white; color:var(--tx); font-weight:600; font-size:15px; padding:0 36px; border-radius:24px; border:none; cursor:pointer; font-family:var(--font); }
+.ac-actions { display:flex; justify-content:flex-start; gap:12px; margin-top:8px; flex-wrap:wrap; }
+.bsu { display:inline-flex; align-items:center; justify-content:center; height:46px; background:var(--tx); color:#fff; font-weight:600; font-size:15px; padding:0 30px; border-radius:24px; border:none; cursor:pointer; font-family:var(--font); text-decoration:none; }
+.bsu-alt { display:inline-flex; align-items:center; justify-content:center; height:46px; background:transparent; color:var(--tx); font-weight:600; font-size:15px; padding:0 26px; border-radius:24px; border:1.5px solid rgba(25,25,23,.35); cursor:pointer; font-family:var(--font); text-decoration:none; }
+.ac-trust { display:flex; gap:18px; flex-wrap:wrap; margin-top:20px; }
+.ac-chip { display:inline-flex; align-items:center; gap:7px; font-size:13px; font-weight:600; color:rgba(25,25,23,.75); }
 
 /* ── Sticky search bar (exact from HTML) ── */
 .sticky-search { position:fixed; bottom:0; left:0; right:0; background:rgba(21,21,21,0.88); backdrop-filter:blur(18px); border-top:1px solid rgba(255,255,255,0.08); padding:14px 120px; display:flex; align-items:center; gap:12px; z-index:99; opacity:0; transform:translateY(100%); transition:opacity .3s ease,transform .3s ease; pointer-events:none; }
@@ -187,6 +211,8 @@ nav { position:sticky; top:0; z-index:100; background:#191917; height:100px; dis
 .sticky-search-input input::placeholder { color:rgba(255,255,255,0.35); }
 .sticky-search-btn { background:var(--y); color:var(--tx); font-weight:700; font-size:15px; padding:10px 28px; border:none; border-radius:10px; cursor:pointer; white-space:nowrap; font-family:var(--font); transition:opacity .2s; }
 .sticky-search-btn:hover { opacity:.9; }
+/* Keep the fixed bar from sitting on top of the last footer row. */
+footer:has(+ .sticky-search) > :last-child { padding-bottom:78px; }
 
 /* ── Footer (exact from HTML) ── */
 footer { background:#0d0d0d; padding:56px var(--m) 32px; border-top:1px solid rgba(255,255,255,.06); }
@@ -203,8 +229,97 @@ footer { background:#0d0d0d; padding:56px var(--m) 32px; border-top:1px solid rg
 .fb p { font-size:12px; color:rgba(255,255,255,.25); }
 
 /* ── Responsive ── */
-@media (max-width:1200px) { :root { --m:60px; } }
-@media (max-width:768px) { :root { --m:20px; --gap:32px; } }
+@media (max-width:1200px) { :root { --m:60px; --slider-pad:60px; } }
+
+/* Card grids: `pg`/`rg` collapse 4→3→2 columns, `rg1` drops to a single column.
+   Column count on desktop stays with the element (inline template); these take
+   over below the breakpoints. minmax(0,1fr) lets a card shrink below the
+   min-content width of its own contents. */
+@media (max-width:1024px) {
+  .pg, .rg { grid-template-columns:repeat(3,minmax(0,1fr)) !important; }
+}
+
+@media (max-width:768px) {
+  :root {
+    --m:20px; --gap:32px; --slider-pad:20px;
+    --pc-h:auto; --pc-img-h:190px; --pn-size:14px;
+    --ci-size:132px; --ci-label:15px;
+    --sb-h:84px; --sb-title:20px; --sb-circle:44px;
+    --wc-w:240px; --wc-h:320px;
+    --qv-media:300px; --qv-media-min:160px;
+  }
+
+  /* Nav — links and the vendor CTA move into the drawer */
+  nav { height:64px; gap:12px; }
+  .nl img { height:26px; }
+  .nm, .btr, nav > .nr > .bvd { display:none; }
+  .nb { display:flex; }
+  .nd { display:flex; }
+  .nr { gap:4px; }
+  .ni { gap:4px; }
+  .ni > button, .ni > div > button { min-width:44px; min-height:44px; align-items:center; justify-content:center; }
+
+  /* Hero — one image, stacked search, wrapping tagline */
+  .hero { height:100dvh; min-height:580px; }
+  .hi img { min-width:0; }
+  .hi img:nth-child(2), .hi img:nth-child(3) { display:none; }
+  /* Headline first, then the search box — both anchored to the bottom. */
+  .hc { flex-direction:column-reverse; justify-content:flex-start; }
+  .hero-search-wrap { flex:0 0 auto; padding-bottom:48px; }
+  .hs { flex-direction:column; min-height:0; border-radius:16px; }
+  .sd { width:auto; height:1px; align-self:stretch; }
+  .sf { padding:10px 16px; }
+  .bs { align-self:stretch; min-height:52px; padding:0 24px; border-radius:0 0 16px 16px; }
+  .color-opt { min-width:calc(50% - 4px); }
+  .hero-tagline-wrap { padding-bottom:20px; justify-content:flex-start; }
+  .ht { flex-wrap:wrap; white-space:normal; justify-content:flex-start; text-align:left; }
+  .ht-shop { font-size:34px; margin-right:10px; }
+  .rotating-wrap { height:44px; }
+  .rotating-word, .rotating-word-next { font-size:34px; line-height:44px; }
+  .ht-rest { font-size:19px; margin-left:0; white-space:normal; width:100%; margin-top:4px; }
+
+  /* Promo banner */
+  .pb { padding:20px 16px; min-height:0; }
+  .pb-text { max-width:62%; }
+  .pb-text h2 { font-size:22px; }
+  .pb-text p { font-size:13px; margin-top:4px; }
+  .pb-img { height:190px; right:-46px; }
+
+  /* Product sections */
+  .sh { margin-bottom:16px; }
+  .st { font-size:17px; }
+  .pg, .rg { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+  .rg1 { grid-template-columns:minmax(0,1fr) !important; }
+  .pg { gap:10px; }
+  .try-on-btn { display:none; }
+  .sb { padding-left:16px; padding-right:16px; }
+  .sb-circles { gap:8px !important; }
+  .sb-circles > :nth-child(n+3) { display:none; }
+
+  /* Vendor orders — the 5-column table becomes a stacked card per order
+     (the column header is already desktop-only). */
+  .order-row { grid-template-columns:1fr auto !important; row-gap:10px; column-gap:12px; padding:16px 18px !important; }
+  .order-row > :nth-child(2) { grid-column:1 / -1; order:3; }
+  .order-row > :nth-child(3) { order:2; justify-self:end; font-size:15px !important; }
+  .order-row > :nth-child(4) { order:4; }
+  .order-row > :nth-child(5) { order:5; justify-self:end; }
+
+  /* App CTA */
+  .ac { flex-direction:column; }
+  .ac-img { width:100%; height:230px; }
+  .acd { padding:26px 20px; }
+  .acd h2 { font-size:26px; }
+  .acd p { font-size:15px; }
+  .ac-trust { gap:12px; margin-top:16px; }
+
+  /* Sticky search */
+  .sticky-search { padding:10px var(--m); gap:8px; }
+  .sticky-search-btn { padding:10px 18px; }
+
+  /* Footer — brand block spans both columns */
+  .ft-grid { grid-template-columns:1fr 1fr !important; gap:28px !important; padding-top:40px !important; }
+  .ft-grid > :first-child { grid-column:1 / -1; }
+}
 
 /* ── Utilities kept from old CSS ── */
 .scrollbar-hide { -ms-overflow-style:none; scrollbar-width:none; }
@@ -219,5 +334,36 @@ footer { background:#0d0d0d; padding:56px var(--m) 32px; border-top:1px solid rg
 .star-filled { color:#FFC015; }
 .star-empty { color:#d0d0d0; }
 
-@keyframes float-in { from{opacity:0;transform:translateY(24px);}to{opacity:1;transform:translateY(0);} }
-.animate-float-in { animation:float-in 0.55s ease forwards; }
+/* Used by ProductCard / WhereFromSlider — these had no definition, so the badge
+   text sat straight on the photo and the Try On button rendered white-on-white. */
+.delivery-badge { background:rgba(25,25,23,.72); backdrop-filter:blur(4px); }
+.btn-gradient { background:var(--gp); }
+.card-overlay { background:linear-gradient(to top,rgba(0,0,0,.78) 0%,rgba(0,0,0,.15) 55%,rgba(0,0,0,0) 100%); transition:background .35s ease; }
+.where-from-card:hover .card-overlay { background:linear-gradient(to top,rgba(0,0,0,.55) 0%,rgba(0,0,0,0) 70%); }
+.where-from-img { transition:transform .4s ease; }
+.where-from-card:hover .where-from-img { transform:scale(1.05); }
+
+@keyframes float-in { from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:translateY(0);} }
+.animate-float-in { animation:float-in 0.5s ease both; }
+
+.footer-link { transition:color .2s; }
+.footer-link:hover { color:#FFC115 !important; }
+@media (max-width:900px){ .ft-grid { grid-template-columns:1fr 1fr !important; } }
+
+/* Quick-view modal */
+@keyframes qv-fade { from { opacity:0; } to { opacity:1; } }
+@keyframes qv-pop { from { opacity:0; transform:translateY(12px) scale(0.98); } to { opacity:1; transform:translateY(0) scale(1); } }
+@keyframes cart-slide { from { transform:translateX(100%); } to { transform:translateX(0); } }
+@keyframes sheet-up { from { transform:translateY(100%); } to { transform:translateY(0); } }
+
+@media (prefers-reduced-motion:reduce) {
+  *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+}
+
+/* Skeleton shimmer for loading states */
+@keyframes ronsho-shimmer-kf { 0%{background-position:-468px 0;} 100%{background-position:468px 0;} }
+.ronsho-shimmer {
+  background: linear-gradient(90deg, #f2f2ee 25%, #e8e8e2 50%, #f2f2ee 75%);
+  background-size: 936px 100%;
+  animation: ronsho-shimmer-kf 1.4s linear infinite;
+}

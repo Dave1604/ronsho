@@ -27,7 +27,7 @@ export default function WhereFromSlider({ groups }: WhereFromSliderProps) {
         className="flex overflow-x-auto scrollbar-hide select-none"
         style={{
           gap: '16px',
-          paddingLeft: '80px',
+          paddingLeft: 'var(--slider-pad)',
           paddingRight: 'var(--m)',
           paddingBottom: '8px',
         }}
@@ -38,13 +38,15 @@ export default function WhereFromSlider({ groups }: WhereFromSliderProps) {
             href={`/search?q=${group.name}`}
             className="where-from-card flex-shrink-0 relative overflow-hidden rounded-[14px]"
             style={{
-              width: '320px',
-              height: '420px',
+              width: 'var(--wc-w)',
+              height: 'var(--wc-h)',
               textDecoration: 'none',
             }}
           >
             {/* Background image */}
             <img
+              loading="lazy"
+              decoding="async"
               src={group.image}
               alt={group.name}
               className="where-from-img absolute inset-0 w-full h-full object-cover"
