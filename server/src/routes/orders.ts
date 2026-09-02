@@ -15,6 +15,7 @@ const DELIVERY_FEES: Record<string, number> = {
 }
 const PAYMENT_METHODS = ['card', 'transfer']
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i
 
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:3010'
 
@@ -33,6 +34,12 @@ router.post('/', async (req: Request, res: Response) => {
     const missing = (['fullName', 'phone', 'email', 'address', 'city', 'state'] as const).filter((f) => !customer[f])
     if (missing.length) {
       res.status(400).json({ success: false, message: `Missing delivery details: ${missing.join(', ')}` })
+      return
+    }
+    // Check the email before writing anything — Paystack rejects addresses it
+    // doesn't like, and we'd rather not strand a pending order to find out.
+    if (!EMAIL_RE.test(customer.email)) {
+      res.status(400).json({ success: false, message: 'Enter a valid email address — your payment receipt goes there.' })
       return
     }
     if (!Array.isArray(body.items) || body.items.length === 0) {
@@ -126,13 +133,23 @@ router.post('/', async (req: Request, res: Response) => {
       return
     }
 
-    const { authorizationUrl } = await initializeTransaction({
-      email: customer.email,
-      amount: total,
-      reference,
-      callbackUrl: `${CLIENT_URL}/checkout/callback`,
-      metadata: { orderId: order.id, reference },
-    })
+    let authorizationUrl: string
+    try {
+      ;({ authorizationUrl } = await initializeTransaction({
+        email: customer.email,
+        amount: total,
+        reference,
+        callbackUrl: `${CLIENT_URL}/checkout/callback`,
+        metadata: { orderId: order.id, reference },
+      }))
+    } catch (err: any) {
+      // Paystack refused to open a session, so this order can never be paid.
+      // Drop it rather than leaving a pending row nobody will ever settle.
+      await supabase.from('orders').delete().eq('id', order.id)
+      console.error(`[orders] paystack initialize failed for ${reference}: ${err.message}`)
+      res.status(502).json({ success: false, message: 'We could not start the payment. Please try again in a moment.' })
+      return
+    }
 
     res.status(201).json({
       success: true,
