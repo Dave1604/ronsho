@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom'
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
 import FabricCard from '../components/cards/FabricCard'
-import { mockFabrics } from '../lib/mockData'
+import { SkeletonGrid, ErrorState } from '../components/ui/DataStates'
+import { useApi } from '../hooks/useApi'
+import { api } from '../lib/api'
 
-const FABRIC_TYPES = ['All', 'Ankara', 'Aso-oke', 'Adire', 'Lace', 'Brocade', 'George', 'Cotton']
 const OCCASIONS = ['All', 'Wedding', 'Owambe', 'Corporate', 'Casual', 'Traditional', 'Events', 'Bridal']
 
 export default function Fabrics() {
@@ -13,8 +14,20 @@ export default function Fabrics() {
   const [activeOccasion, setActiveOccasion] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
 
+  // One request for the catalogue; the type/occasion chips filter in memory so
+  // switching them stays instant on a slow connection.
+  const { data, loading, error, refetch } = useApi(() => api.fabrics.list({ pageSize: 100 }), [])
+  const allFabrics = useMemo(() => data ?? [], [data])
+
+  // Chips come from what's actually in stock, so we never offer a filter that
+  // returns nothing.
+  const fabricTypes = useMemo(
+    () => ['All', ...Array.from(new Set(allFabrics.map((f) => f.material))).sort()],
+    [allFabrics]
+  )
+
   const filteredFabrics = useMemo(() => {
-    let result = [...mockFabrics]
+    let result = [...allFabrics]
 
     if (activeType !== 'All') {
       result = result.filter((f) => f.material === activeType)
@@ -35,12 +48,13 @@ export default function Fabrics() {
     }
 
     return result
-  }, [activeType, activeOccasion, searchQuery])
+  }, [allFabrics, activeType, activeOccasion, searchQuery])
 
-  const ankaraFabrics = mockFabrics.filter((f) => f.material === 'Ankara')
-  const asoOkeFabrics = mockFabrics.filter((f) => f.material === 'Aso-oke')
-  const adireFabrics = mockFabrics.filter((f) => f.material === 'Adire')
-  const laceFabrics = mockFabrics.filter((f) => f.material === 'Lace')
+  const byMaterial = (m: string) => allFabrics.filter((f) => f.material === m)
+  const ankaraFabrics = byMaterial('Ankara')
+  const asoOkeFabrics = byMaterial('Aso-oke')
+  const adireFabrics = byMaterial('Adire')
+  const laceFabrics = byMaterial('Lace')
 
   const isFiltered = activeType !== 'All' || activeOccasion !== 'All' || searchQuery
 
@@ -77,7 +91,7 @@ export default function Fabrics() {
           </p>
           <h1 className="font-medium text-white" style={{ fontSize: '72px', lineHeight: 1 }}>Fabrics</h1>
           <p style={{ fontSize: '16px', color: 'rgba(255,255,255,0.55)', marginTop: '12px' }}>
-            {mockFabrics.length} premium Nigerian fabrics from trusted vendors
+            {loading ? 'Loading fabrics…' : `${allFabrics.length} premium Nigerian fabrics from trusted vendors`}
           </p>
         </div>
       </div>
@@ -94,7 +108,7 @@ export default function Fabrics() {
           {/* Fabric type chips */}
           <div className="flex items-center gap-3 py-3">
             <span className="font-medium flex-shrink-0" style={{ fontSize: '13px', color: '#888' }}>Type:</span>
-            {FABRIC_TYPES.map((type) => (
+            {fabricTypes.map((type) => (
               <button
                 key={type}
                 onClick={() => setActiveType(type)}
@@ -137,8 +151,19 @@ export default function Fabrics() {
 
       <div style={{ paddingLeft: 'var(--m)', paddingRight: 'var(--m)' }}>
 
-        {/* If filtered — show results */}
-        {isFiltered ? (
+        {loading ? (
+          <section style={{ paddingTop: 'var(--gap)', paddingBottom: 'var(--gap)' }}>
+            <SkeletonGrid count={8} columns={4} height={260} />
+          </section>
+        ) : error ? (
+          <ErrorState message={error} onRetry={refetch} />
+        ) : allFabrics.length === 0 ? (
+          <div className="text-center" style={{ padding: '80px 16px' }}>
+            <p style={{ fontSize: '17px', fontWeight: 600, marginBottom: '6px' }}>No fabrics listed yet</p>
+            <p style={{ fontSize: '14px', color: '#888', marginBottom: '16px' }}>Browse tailors while vendors add their fabric stock.</p>
+            <Link to="/tailors" className="rounded-full font-semibold" style={{ padding: '12px 28px', background: '#FFC015', color: '#191917', fontSize: '14px' }}>Find a Tailor</Link>
+          </div>
+        ) : /* If filtered — show results */ isFiltered ? (
           <section style={{ paddingTop: 'var(--gap)', paddingBottom: 'var(--gap)' }}>
             <div className="flex items-center justify-between mb-6">
               <h2 className="font-bold" style={{ fontSize: '20px' }}>
@@ -168,6 +193,7 @@ export default function Fabrics() {
         ) : (
           <>
             {/* Ankara section */}
+            {ankaraFabrics.length > 0 && (
             <section style={{ paddingTop: 'var(--gap)', paddingBottom: 'var(--gap)' }}>
               <div className="flex items-center justify-between mb-6">
                 <div>
@@ -182,8 +208,10 @@ export default function Fabrics() {
                 ))}
               </div>
             </section>
+            )}
 
             {/* Aso-oke section */}
+            {asoOkeFabrics.length > 0 && (
             <section style={{ paddingBottom: 'var(--gap)' }}>
               <div className="flex items-center justify-between mb-6">
                 <div>
@@ -198,6 +226,7 @@ export default function Fabrics() {
                 ))}
               </div>
             </section>
+            )}
 
             {/* Mid-page feature banner */}
             <div
@@ -232,6 +261,7 @@ export default function Fabrics() {
             </div>
 
             {/* Adire section */}
+            {adireFabrics.length > 0 && (
             <section style={{ paddingBottom: 'var(--gap)' }}>
               <div className="flex items-center justify-between mb-6">
                 <div>
@@ -246,8 +276,10 @@ export default function Fabrics() {
                 ))}
               </div>
             </section>
+            )}
 
             {/* Lace section */}
+            {laceFabrics.length > 0 && (
             <section style={{ paddingBottom: 'var(--gap)' }}>
               <div className="flex items-center justify-between mb-6">
                 <div>
@@ -262,6 +294,7 @@ export default function Fabrics() {
                 ))}
               </div>
             </section>
+            )}
           </>
         )}
       </div>

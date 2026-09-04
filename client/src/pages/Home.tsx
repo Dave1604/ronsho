@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
@@ -8,31 +8,32 @@ import SectionBanner from '../components/sections/SectionBanner'
 import ProductGrid from '../components/sections/ProductGrid'
 import CategorySlider from '../components/sections/CategorySlider'
 import WhereFromSlider from '../components/sections/WhereFromSlider'
+import { SkeletonGrid, ErrorState } from '../components/ui/DataStates'
+import { useApi } from '../hooks/useApi'
+import { api } from '../lib/api'
 import {
-  mockProducts,
   mockCategories,
   mockCulturalGroups,
 } from '../lib/mockData'
-import { Product } from '../types'
 
 const WORDS = ['Tailors', 'Fabrics', 'Ready Made', 'Style', 'Ronsho']
 
-// Pad short categories from a per-category offset (and de-dupe) so every section
-// shows a DIFFERENT mix rather than the same first products repeated everywhere.
-const CAT_OFFSET: Record<string, number> = {
-  discounted: 0, new: 2, men: 4, women: 6, kids: 8, couple: 10, corporate: 12,
+// The banner rows between the category slider and the cultural slider. Each one
+// hides itself when its category has nothing in it — better an absent row than
+// a heading over an empty grid.
+interface CategoryRow {
+  key: string
+  title: string
+  gradient: string
+  titleColor?: string
 }
-function getProductsByCategory(cat: Product['category'], count = 8) {
-  const result = mockProducts.filter((p) => p.category === cat)
-  let i = CAT_OFFSET[cat] ?? 0
-  let guard = 0
-  while (result.length < count && guard++ < mockProducts.length * 2) {
-    const cand = mockProducts[i % mockProducts.length]
-    if (!result.some((p) => p.id === cand.id)) result.push(cand)
-    i++
-  }
-  return result.slice(0, count)
-}
+const CATEGORY_ROWS: CategoryRow[] = [
+  { key: 'men', title: 'Men', gradient: 'linear-gradient(135deg, #5A8FFF, #8EB4FF)' },
+  { key: 'women', title: 'Women', gradient: 'linear-gradient(135deg, #FF5F8F, #FF9DC6)' },
+  { key: 'kids', title: 'Kids', gradient: 'linear-gradient(135deg, #8BFFA0, #FDFF8B)', titleColor: '#191917' },
+  { key: 'couple', title: 'Couple', gradient: 'linear-gradient(135deg, #FF8C5A, #FF5F8F)' },
+  { key: 'corporate', title: 'Corporate', gradient: 'linear-gradient(135deg, #1a1a1a, #3a3a3a)' },
+]
 
 // Measure at the word's *rendered* size — the font-size shrinks on mobile, so a
 // hardcoded 64px would size the wrap far too wide there.
@@ -47,6 +48,12 @@ function measureWord(w: string, fontSize: string): number {
 }
 
 export default function Home() {
+  // One request for the whole catalogue, sliced per section below. Seven
+  // category requests would be seven round trips on a slow connection.
+  const { data, loading, error, refetch } = useApi(() => api.products.list({ pageSize: 100 }), [])
+  const products = useMemo(() => data ?? [], [data])
+  const byCategory = (cat: string) => products.filter((p) => p.category === cat)
+
   const heroRef = useRef<HTMLElement>(null)
   const stickyRef = useRef<HTMLDivElement>(null)
   const wordCurRef = useRef<HTMLSpanElement>(null)
@@ -115,14 +122,8 @@ export default function Home() {
     return () => observer.disconnect()
   }, [])
 
-  const discountedProducts = getProductsByCategory('discounted')
-  const newProducts = [...mockProducts.filter((p) => p.category === 'new'), ...mockProducts.slice(0, 8)].slice(0, 8)
-  const menProducts = getProductsByCategory('men')
-  const womenProducts = getProductsByCategory('women')
-  const kidsProducts = getProductsByCategory('kids')
-  const coupleProducts = getProductsByCategory('couple')
-  const corporateProducts = getProductsByCategory('corporate')
-  const sectionImages = mockProducts.map((p) => p.images[0])
+  const discountedProducts = byCategory('discounted')
+  const newProducts = byCategory('new')
 
   return (
     <div>
@@ -164,78 +165,58 @@ export default function Home() {
         </div>
       </div>
 
-      {/* ── DISCOUNTED ── */}
-      <div className="sec">
-        <div className="sh">
-          <h2 className="st">Discounted Items %</h2>
-          <Link className="sa" to="/search?category=discounted">See All &#8594;</Link>
+      {error ? (
+        <div className="sec">
+          <ErrorState message={error} onRetry={refetch} />
         </div>
-        <ProductGrid products={discountedProducts} />
-      </div>
+      ) : (
+        <>
+          {/* ── DISCOUNTED ── */}
+          {(loading || discountedProducts.length > 0) && (
+            <div className="sec">
+              <div className="sh">
+                <h2 className="st">Discounted Items %</h2>
+                <Link className="sa" to="/search?category=discounted">See All &#8594;</Link>
+              </div>
+              {loading ? <SkeletonGrid count={4} columns={4} height={300} /> : <ProductGrid products={discountedProducts} />}
+            </div>
+          )}
 
-      {/* ── NEW ARRIVALS ── */}
-      <div className="sec">
-        <SectionBanner
-          title="New Arrivals"
-          gradient="linear-gradient(135deg, #FF698D, #FF55E0)"
-          circleImages={sectionImages.slice(0, 4)}
-        />
-        <ProductGrid products={newProducts} />
-      </div>
+          {/* ── NEW ARRIVALS ── */}
+          {(loading || newProducts.length > 0) && (
+            <div className="sec">
+              <SectionBanner
+                title="New Arrivals"
+                gradient="linear-gradient(135deg, #FF698D, #FF55E0)"
+                circleImages={newProducts.map((p) => p.images[0]).filter(Boolean).slice(0, 4)}
+              />
+              {loading ? <SkeletonGrid count={4} columns={4} height={300} /> : <ProductGrid products={newProducts} />}
+            </div>
+          )}
 
-      {/* ── CATEGORY SLIDER (dark) ── */}
-      <CategorySlider categories={mockCategories} />
+          {/* ── CATEGORY SLIDER (dark) ── */}
+          <CategorySlider categories={mockCategories} />
 
-      {/* ── MEN ── */}
-      <div className="sec">
-        <SectionBanner
-          title="Men"
-          gradient="linear-gradient(135deg, #5A8FFF, #8EB4FF)"
-          circleImages={sectionImages.slice(4, 8)}
-        />
-        <ProductGrid products={menProducts} />
-      </div>
-
-      {/* ── WOMEN ── */}
-      <div className="sec">
-        <SectionBanner
-          title="Women"
-          gradient="linear-gradient(135deg, #FF5F8F, #FF9DC6)"
-          circleImages={sectionImages.slice(8, 12)}
-        />
-        <ProductGrid products={womenProducts} />
-      </div>
-
-      {/* ── KIDS ── */}
-      <div className="sec">
-        <SectionBanner
-          title="Kids"
-          gradient="linear-gradient(135deg, #8BFFA0, #FDFF8B)"
-          circleImages={sectionImages.slice(0, 4)}
-          titleColor="#191917"
-        />
-        <ProductGrid products={kidsProducts} />
-      </div>
-
-      {/* ── COUPLE ── */}
-      <div className="sec">
-        <SectionBanner
-          title="Couple"
-          gradient="linear-gradient(135deg, #FF8C5A, #FF5F8F)"
-          circleImages={sectionImages.slice(4, 8)}
-        />
-        <ProductGrid products={coupleProducts} />
-      </div>
-
-      {/* ── CORPORATE ── */}
-      <div className="sec">
-        <SectionBanner
-          title="Corporate"
-          gradient="linear-gradient(135deg, #1a1a1a, #3a3a3a)"
-          circleImages={sectionImages.slice(8, 12)}
-        />
-        <ProductGrid products={corporateProducts} />
-      </div>
+          {/* ── MEN / WOMEN / KIDS / COUPLE / CORPORATE ── */}
+          {CATEGORY_ROWS.map((row) => {
+            const items = byCategory(row.key)
+            if (!loading && items.length === 0) return null
+            return (
+              <div className="sec" key={row.key}>
+                <SectionBanner
+                  title={row.title}
+                  gradient={row.gradient}
+                  // Show this row's own products, so the Women banner isn't
+                  // illustrated with menswear.
+                  circleImages={items.map((p) => p.images[0]).filter(Boolean).slice(0, 4)}
+                  titleColor={row.titleColor}
+                />
+                {loading ? <SkeletonGrid count={4} columns={4} height={300} /> : <ProductGrid products={items} />}
+              </div>
+            )
+          })}
+        </>
+      )}
 
       {/* ── WHERE FROM (dark) ── */}
       <WhereFromSlider groups={mockCulturalGroups} />
